@@ -31,7 +31,7 @@
 .bgm-chip.is-ext .bc-eq i{background:#2E8C7E}
 
 /* ── 데스크톱 : 끌어서 옮기는 LP ── */
-.bgm-lp{position:fixed;left:60%;top:60%;z-index:8800;display:none;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.bgm-lp{position:fixed;left:12%;top:32%;z-index:8800;display:none;width:120px;height:120px;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .bgm-lp.show{display:flex;animation:bgmPop .45s cubic-bezier(.3,1.4,.5,1) both}
 html.booting .bgm-lp{display:none}
 @keyframes bgmPop{from{transform:scale(.3);opacity:0}}
@@ -42,10 +42,14 @@ html.booting .bgm-lp{display:none}
   font-weight:800;font-size:8px;letter-spacing:.12em;color:#7A818A;box-shadow:0 0 0 1px rgba(14,15,18,.08),0 6px 12px -6px rgba(14,15,18,.3);cursor:grab;opacity:0;transition:opacity .2s}
 .bl-grip i{width:9px;height:9px;background:radial-gradient(circle,#9AA0A8 1.1px,transparent 1.4px) 0 0/4.5px 4.5px}
 .bgm-lp:hover .bl-grip,.bgm-lp.drag .bl-grip{opacity:1}
-.bl-pan{margin-left:-24px;padding:10px 14px 10px 34px;min-width:200px;border-radius:0 40px 40px 0;background:#fff;
+.bl-pan{position:absolute;z-index:1;top:50%;left:96px;box-sizing:border-box;min-width:236px;min-height:84px;justify-content:center;
+  padding:12px 28px 12px 38px;border-radius:0 42px 42px 0;background:#fff;
   box-shadow:0 0 0 1px rgba(14,15,18,.06),0 20px 40px -24px rgba(13,60,100,.5);display:flex;flex-direction:column;gap:5px;
-  opacity:0;transform:translateX(-14px);pointer-events:none;transition:opacity .2s,transform .2s}
-.bgm-lp:hover .bl-pan,.bgm-lp:focus-within .bl-pan{opacity:1;transform:none;pointer-events:auto}
+  opacity:0;transform:translate(-14px,-50%);pointer-events:none;transition:opacity .2s,transform .2s}
+.bgm-lp:hover .bl-pan,.bgm-lp:focus-within .bl-pan{opacity:1;transform:translate(0,-50%);pointer-events:auto}
+/* LP 가 화면 오른쪽 절반에 있으면 글 상자를 왼쪽으로 · 둥근 끝은 바깥쪽, 글자는 안쪽 여백 넉넉히 */
+.bgm-lp.flip .bl-pan{left:auto;right:96px;padding:12px 38px 12px 28px;border-radius:42px 0 0 42px;transform:translate(14px,-50%)}
+.bgm-lp.flip:hover .bl-pan,.bgm-lp.flip:focus-within .bl-pan{transform:translate(0,-50%)}
 .bgm-lp.drag .bl-pan{opacity:0}
 .bl-k{font-weight:800;font-size:8.5px;letter-spacing:.18em;color:#2FA4DE}
 .bgm-lp.is-ext .bl-k{color:#2E8C7E}

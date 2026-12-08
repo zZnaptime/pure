@@ -145,7 +145,7 @@
       '<div class="bl-pan"><small class="bl-k"></small><b class="bl-t"></b><div class="bl-row"><button type="button" class="bl-pp"></button>' + I_VOL +
       '<input type="range" class="bl-vol" min="0" max="100" aria-label="볼륨"><button type="button" class="bl-lyr">가사 보기</button></div></div>';
     D.body.appendChild(lp);
-    if (LS.get('sy-bgm-lp') !== '0') lp.classList.add('show');
+    if (LS.get('sy-bgm-lp') !== '0'){ lp.classList.add('show'); requestAnimationFrame(place); }
     var dd = null;
     lp.addEventListener('pointerdown', function(e){
       if (e.button || e.target.closest('.bl-pan')) return;
@@ -192,17 +192,21 @@
     if (on){ sheet.hidden = false; requestAnimationFrame(function(){ sheet.classList.add('on'); }); ui(); }
     else { sheet.classList.remove('on'); setTimeout(function(){ if (!sheet.classList.contains('on')) sheet.hidden = true; }, 280); }
   }
-  /* LP 위치 : 저장한 자리 (화면 비율) · 처음엔 오른쪽 아래 쪽 */
+  /* LP 위치 : 저장한 자리 (화면 비율) · 처음엔 왼쪽 위 (SYRINGE 로고 왼쪽 빈 자리)
+     · 화면 끝까지 옮길 수 있고, 오른쪽 절반에 두면 글 상자가 왼쪽으로 펼쳐져요 */
   function pos(x, y){
-    var w = lp.offsetWidth || 130, h = lp.offsetHeight || 130, top = 64, bot = 84;
-    /* 컨트롤이 늘 LP 오른쪽에 펼쳐지도록, 펼친 너비만큼은 오른쪽 끝에서 띄워 둬요 (방향이 뒤집히지 않게) */
-    var pan = lp.querySelector('.bl-pan'), full = 96 + ((pan && pan.offsetWidth) || 230);
-    x = Math.max(8, Math.min(innerWidth - full - 12, x)); y = Math.max(top, Math.min(innerHeight - h - bot, y));
+    var w = lp.offsetWidth || 120, h = lp.offsetHeight || 120, top = 64, bot = 84;
+    x = Math.max(8, Math.min(innerWidth - w - 8, x)); y = Math.max(top, Math.min(innerHeight - h - bot, y));
     lp.style.left = x + 'px'; lp.style.top = y + 'px';
+    lp.classList.toggle('flip', x + w / 2 > innerWidth / 2);
   }
   function place(){
     var p = null; try { p = JSON.parse(LS.get('sy-bgm-pos') || 'null'); } catch(e){}
-    if (p) pos(p.x * innerWidth, p.y * innerHeight); else pos(innerWidth * .58, innerHeight * .62);
+    if (p) { pos(p.x * innerWidth, p.y * innerHeight); return; }
+    /* 처음 : 홈 포스터(#syHero) 왼쪽 위, D+ 다이얼 위쪽 빈 자리 · 포스터가 없으면 화면 비율로 */
+    var hero = D.getElementById('syHero'), hr = hero && hero.offsetParent ? hero.getBoundingClientRect() : null;
+    if (hr && hr.width > 300) pos(hr.left + hr.width * .11, hr.top + hr.height * .41);
+    else pos(innerWidth * .12, innerHeight * .32);
   }
 
   /* ── 화면 갱신 ── */
