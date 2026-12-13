@@ -42,8 +42,8 @@ html.season-summer .hp-t .cap,html.season-summer .boot .ix-cap{animation:capWob 
 /* 위쪽 물결 띠 (뒤 한 겹은 천천히 흘러요) */
 .ss-wave{position:absolute;left:0;right:0;top:0;height:34px;z-index:2;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(8,40,70,.12))}
 .ss-wave i{position:absolute;inset:0;background-repeat:repeat-x}
-.ss-wave .b{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='66' height='34' viewBox='0 0 66 34'%3E%3Cpath d='M0 0H66V18Q49.5 32 33 18T0 18Z' fill='%23fff' fill-opacity='.45'/%3E%3C/svg%3E");background-size:66px 34px;animation:ssWave 9s linear infinite}
-.ss-wave .f{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='34' viewBox='0 0 48 34'%3E%3Cpath d='M0 0H48V10Q36 22 24 10T0 10Z' fill='%23fff'/%3E%3C/svg%3E");background-size:48px 34px}
+.ss-wave .b{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='66' height='34' viewBox='0 0 66 34'%3E%3Cpath d='M0 0H66V14L49.5 28L33 14L16.5 28L0 14Z' fill='%23fff' fill-opacity='.45'/%3E%3C/svg%3E");background-size:66px 34px;animation:ssWave 9s linear infinite}
+.ss-wave .f{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='34' viewBox='0 0 48 34'%3E%3Cpath d='M0 0H48V8L36 20L24 8L12 20L0 8Z' fill='%23fff'/%3E%3C/svg%3E");background-size:48px 34px}
 @keyframes ssWave{to{background-position:-660px 0}}
 /* 라임 */
 .ss-lime{position:absolute;z-index:1;left:72%;top:16%;width:clamp(60px,7cqw,100px);aspect-ratio:1;transform:rotate(-18deg);pointer-events:none;filter:drop-shadow(0 14px 18px rgba(8,40,70,.3))}
