@@ -1,5 +1,5 @@
 /* SEASON · SUMMER — 여름 장식을 붙여요 (season.js 가 기간에 맞춰 불러와요)
-   · 홈 포스터 : 위쪽 물결 띠 · 올라오는 탄산 · 얼음 · 라임 · 병뚜껑 다이얼 · 여름 날짜
+   · 홈 포스터 : 위쪽 물결 띠 · 올라오는 탄산 · 얼음 · 라임 · 병뚜껑 다이얼 · 체감온도 배지
    · 앱 패널 : 아래쪽이 물 · 아이콘은 가만히, 가끔 기포만 뽀글
    · 입장화면 : 소다 주사기(기포) · 하프톤 해 · 햇살 별 · 라임 · 얼음 · 탄산
    · 흐르는 띠 문구 · 클릭 효과(해)
@@ -32,13 +32,23 @@
     list.forEach(function(c, i){ var e = div('ss-ice i' + i); e.style.cssText = 'left:' + c[0] + '%;top:' + c[1] + '%;width:' + c[2] + 'px;height:' + c[2] + 'px;--r:' + c[3] + 'deg;animation-duration:' + (3 + i * .5) + 's'; host.appendChild(e); });
   }
 
-  /* 여름 병동 며칠째 (시즌 시작일부터) */
-  function summerDay(){
-    var conf = window.SY_SEASON_CONF || {}, s = (conf.seasons || []).filter(function(x){ return x.id === 'summer'; })[0];
-    var m = String(s && s.from || '07-01').match(/^(\d{1,2})-(\d{1,2})$/), now = new Date(); now.setHours(0, 0, 0, 0);
-    var st = new Date(now.getFullYear(), m ? +m[1] - 1 : 6, m ? +m[2] : 1);
-    if (st > now) st.setFullYear(st.getFullYear() - 1);
-    return Math.round((now - st) / 864e5) + 1;
+  /* 홈 배지 : 서울 체감온도 (Open-Meteo · 키 없음) → 못 불러오면 오늘의 처방
+     문구 · 구간 · 처방 목록은 season-config.js 의 heat (관리 화면 '시즌 테마') */
+  var HEAT_DEF = { place: 'AEGIS', tiers: [{ min: 33, label: 'HEAT', msg: '폭염 주의 · 수분 보충 필요' }, { min: 28, label: 'HEAT', msg: '더위 주의 · 그늘에서 휴식' }, { min: 23, label: 'HEAT', msg: '쾌적 · 산책하기 좋은 날' }, { min: -99, label: 'COOL', msg: '서늘함 · 겉옷 챙기기' }], rx: ['아아 1잔'] };
+  function heatConf(){ var h = (window.SY_SEASON_CONF || {}).heat || {}; return { place: h.place || HEAT_DEF.place, tiers: (h.tiers && h.tiers.length ? h.tiers : HEAT_DEF.tiers).slice().sort(function(a, b){ return b.min - a.min; }), rx: (h.rx && h.rx.length ? h.rx : HEAT_DEF.rx) }; }
+  function feelsLike(){
+    var K = 'sy-heat', c; try { c = JSON.parse(sessionStorage.getItem(K)); } catch(e){}
+    if (c && Date.now() - c.at < 30 * 60 * 1000) return Promise.resolve(c.t);
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function(){ if (ctl) ctl.abort(); }, 5000);
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=apparent_temperature&timezone=Asia%2FSeoul', ctl ? { signal: ctl.signal } : {})
+      .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
+      .then(function(j){ clearTimeout(to); var t = j && j.current && j.current.apparent_temperature; if (typeof t !== 'number') throw 0; t = Math.round(t); try { sessionStorage.setItem(K, JSON.stringify({ t: t, at: Date.now() })); } catch(e){} return t; });
+  }
+  function badge(el){
+    var h = heatConf(), STAR = '<svg viewBox="-20 -20 40 40"><path d="' + star(8, 19, 10) + '"/></svg>';
+    function put(top, big, pill, rx){ el.className = 'ss-day' + (rx ? ' rx' : '') + ' in'; el.innerHTML = STAR + '<small></small><b></b>' + (pill ? '<em></em>' : ''); el.querySelector('small').textContent = top; el.querySelector('b').textContent = big; if (pill) el.querySelector('em').textContent = pill; }
+    function rx(){ var d = new Date(), n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); put('Rx · ' + h.place, h.rx[n % h.rx.length], '', true); }
+    feelsLike().then(function(t){ var tier = h.tiers.filter(function(x){ return t >= +x.min; })[0] || h.tiers[h.tiers.length - 1]; put((tier.label || 'HEAT') + ' · ' + h.place, t + '°', tier.msg, false); }).catch(rx);
   }
 
   function home(){
@@ -50,8 +60,8 @@
     var lm = div('ss-lime', LIME); p.appendChild(lm);
     var dial = $('.hp-dial', p);
     if (dial) dial.insertAdjacentHTML('afterbegin', '<svg class="ss-crown" viewBox="-100 -100 200 200" aria-hidden="true"><path d="' + star(21, 96, 88) + '"/></svg>');
-    var x = div('ss-day', '<svg viewBox="-20 -20 40 40"><path d="' + star(8, 19, 10) + '"/></svg><small>SUMMER WARD</small><b>DAY ' + summerDay() + '</b>');
-    p.appendChild(x);
+    var x = div('ss-day');
+    p.appendChild(x); badge(x);
     var pair = $('.hp-pair', p);
     if (pair && !pair.querySelector('.ss-chip')){ var c = D.createElement('span'); c.className = 'ss-chip'; c.textContent = CHIP; pair.appendChild(c); }
 

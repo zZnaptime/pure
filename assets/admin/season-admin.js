@@ -1,6 +1,7 @@
 /* 시즌 테마 관리 — assets/js/season-config.js 를 고쳐서 커밋해요
    · 켜는 방식 : 자동(기간대로) / 끄기 / 특정 시즌 지금 켜기
    · 시즌별 기간 (월-일) · 사용 여부 · 파비콘 바꾸기
+   · 여름 홈 배지 : 체감온도 구간 · 라벨 · 문구 · 오늘의 처방 목록
    · 새 시즌(봄 · 기념일 …)은 css / js 파일이 같이 있어야 해서 파일을 추가할 때 목록에도 넣어 줘요 */
 (function(){
   'use strict';
@@ -22,14 +23,43 @@
     var a = txt.indexOf('{'), b = txt.lastIndexOf('}');
     var c = JSON.parse(txt.slice(a, b + 1));
     c.seasons = Array.isArray(c.seasons) ? c.seasons : []; c.mode = c.mode || 'auto'; c.v = +c.v || 1;
+    c.heat = normHeat(c.heat);
     return c;
+  }
+  var HEAT_DEF = { place: 'AEGIS', tiers: [{ min: 33, label: 'HEAT', msg: '폭염 주의 · 수분 보충 필요' }, { min: 28, label: 'HEAT', msg: '더위 주의 · 그늘에서 휴식' }, { min: 23, label: 'HEAT', msg: '쾌적 · 산책하기 좋은 날' }, { min: -99, label: 'COOL', msg: '서늘함 · 겉옷 챙기기' }],
+    rx: ['아아 1잔', '에어컨 아래 대기', '물 2L 섭취', '라임 소다 한 병', '낮잠 20분', '그늘에서 휴식', '선크림 덧바르기', '수박 한 조각', '찬물 세수', '일찍 퇴근'] };
+  function normHeat(h){
+    h = h || {};
+    var tiers = (h.tiers && h.tiers.length ? h.tiers : HEAT_DEF.tiers).map(function(t){ return { min: +t.min, label: String(t.label || ''), msg: String(t.msg || '') }; });
+    return { place: h.place != null ? String(h.place) : HEAT_DEF.place, tiers: tiers, rx: (h.rx && h.rx.length ? h.rx : HEAT_DEF.rx).map(String) };
+  }
+  function cleanHeat(h){
+    return { place: h.place.trim() || 'AEGIS',
+      tiers: h.tiers.slice().sort(function(a, b){ return b.min - a.min; }).map(function(t, i, L){ return { min: i === L.length - 1 ? -99 : (isFinite(t.min) ? Math.round(t.min) : 0), label: t.label.trim() || 'HEAT', msg: t.msg.trim() }; }),
+      rx: h.rx.map(function(x){ return x.trim(); }).filter(Boolean) };
+  }
+  function heatBox(c){
+    if (!c.seasons.some(function(s){ return s.id === 'summer'; })) return '';
+    var h = c.heat, last = h.tiers.length - 1;
+    return '<div class="pm-box"><h2>여름 홈 배지 <small>서울 체감온도 · 날씨를 못 불러오면 오늘의 처방</small></h2>' +
+      '<label class="ad-f ht-place"><span>윗줄 이름 <small>· 라벨 뒤에 붙음 (예: HEAT · AEGIS)</small></span><input data-h="place" value="' + esc(h.place) + '" placeholder="AEGIS"></label>' +
+      '<div class="ht-tiers">' + h.tiers.map(function(t, i){
+        return '<div class="ht-row">' +
+          '<label class="ad-f"><span>' + (i === last ? '나머지' : '체감온도') + '</span>' + (i === last ? '<input value="그 아래 전부" disabled>' : '<input data-h="' + i + ':min" value="' + esc(isFinite(t.min) ? t.min : '') + '" inputmode="numeric"><i>° 이상</i>') + '</label>' +
+          '<label class="ad-f"><span>라벨</span><input data-h="' + i + ':label" value="' + esc(t.label) + '" placeholder="HEAT"></label>' +
+          '<label class="ad-f"><span>문구</span><input data-h="' + i + ':msg" value="' + esc(t.msg) + '" placeholder="폭염 주의 · 수분 보충 필요"></label>' +
+          '</div>';
+      }).join('') + '</div>' +
+      '<label class="ad-f"><span>오늘의 처방 <small>· 한 줄에 하나 · 날짜마다 돌아가며 표시 (Rx · ' + esc(h.place || 'AEGIS') + ')</small></span><textarea data-h="rx" rows="6">' + esc(h.rx.join('\n')) + '</textarea></label>' +
+      '</div>';
   }
   function build(c){
     return '/* 시즌 테마 설정 — 관리 화면의 \'시즌 테마\' 에서 바꿔요 (직접 고쳐도 돼요)\n' +
       '   mode : "auto" = 아래 기간대로 저절로 · "off" = 끄기 · 시즌 id (예: "winter") = 기간 상관없이 지금 켜기\n' +
       '   seasons : 시즌마다 assets/css/season-<id>.css 와 assets/js/season-<id>.js 가 짝으로 있어요\n' +
-      '   from / to : "월-일" (해를 넘겨도 돼요 · 예: 11-17 ~ 01-05) */\n' +
-      'window.SY_SEASON_CONF = ' + JSON.stringify({ v: c.v, mode: c.mode, seasons: c.seasons }, null, 2) + ';\n';
+      '   from / to : "월-일" (해를 넘겨도 돼요 · 예: 11-17 ~ 01-05)\n' +
+      '   heat : 여름 홈 배지 — 서울 체감온도 구간별 라벨·문구 (min 이상) · place : 윗줄 이름 · rx : 날씨를 못 불러올 때 보이는 오늘의 처방 */\n' +
+      'window.SY_SEASON_CONF = ' + JSON.stringify({ v: c.v, mode: c.mode, seasons: c.seasons, heat: cleanHeat(c.heat) }, null, 2) + ';\n';
   }
   function b64(t){ var u = new TextEncoder().encode(t), s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
   function setDirty(v){ S.dirty = v; var st = $('#ssState'); if (st) st.textContent = v ? '저장 안 됨' : ''; }
@@ -52,7 +82,7 @@
           '<label class="ss-chk"><input type="checkbox" data-s="' + i + ':favicon"' + (s.favicon ? ' checked' : '') + '><span>파비콘도 바꾸기</span></label>' +
           (ok ? '' : '<p class="ss-err">날짜는 12-01 처럼 월-일 로 적어 주세요</p>') +
           '</div>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + heatBox(c) +
       '<div class="pm-box"><h2>미리보기 <small>내 브라우저 탭에서만 바뀌어요 · 다른 사람에겐 영향 없어요</small></h2><div class="ss-prev">' +
         c.seasons.map(function(s){ return '<a class="ad-btn" href="./?season=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">' + esc(s.name) + ' 보기 ↗</a>'; }).join('') +
         '<a class="ad-btn" href="./?season=off" target="_blank" rel="noopener">기본 테마 보기 ↗</a><a class="ad-btn" href="./?season=auto" target="_blank" rel="noopener">원래대로 ↗</a></div></div>';
@@ -78,8 +108,17 @@
 
   function init(){
     root = $('#ssRoot'); if (!root) return;
+    root.addEventListener('input', function(e){
+      var t = e.target, hk = t.getAttribute('data-h'); if (!hk) return;
+      var h = S.conf.heat, q = hk.split(':');
+      if (hk === 'place') h.place = t.value;
+      else if (hk === 'rx') h.rx = t.value.split('\n');
+      else h.tiers[+q[0]][q[1]] = q[1] === 'min' ? parseFloat(t.value) : t.value;
+      setDirty(true);
+    });
     root.addEventListener('change', function(e){
       var t = e.target;
+      if (t.getAttribute('data-h')) return;
       if (t.name === 'ssMode'){ S.conf.mode = t.value; setDirty(true); render(); return; }
       var k = t.getAttribute('data-s'); if (!k) return; k = k.split(':');
       var s = S.conf.seasons[+k[0]];

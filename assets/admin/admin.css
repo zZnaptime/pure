@@ -487,3 +487,12 @@ body[data-view="vLinks"] .ad-nav a.ad-lk{background:var(--wash);color:var(--deep
   .lk-acts{flex-direction:row;flex-wrap:wrap;margin-top:0}
   .lk-acts button{flex:1}
 }
+
+/* ════════ 시즌 테마 · 여름 홈 배지 ════════ */
+.ht-place{max-width:320px}
+.ht-row{display:grid;grid-template-columns:140px 120px minmax(0,1fr);gap:10px 12px;padding:2px 0 4px}
+.ht-row .ad-f{margin:0 0 10px;position:relative}
+.ht-row .ad-f i{position:absolute;right:12px;bottom:11px;font-style:normal;font-weight:700;font-size:12px;color:var(--ink3);pointer-events:none}
+.ht-row input:disabled{background:var(--soft);color:var(--ink3)}
+.ht-tiers{margin-bottom:6px}
+@media (max-width:640px){ .ht-row{grid-template-columns:1fr 1fr} .ht-row .ad-f:last-child{grid-column:1/-1} }
