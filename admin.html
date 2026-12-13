@@ -21,6 +21,7 @@
     <a href="#prompts" data-nav="prompts" class="ad-pm">프롬프트<span class="ad-hm"> 관리</span></a>
     <a href="#season" data-nav="season" class="ad-ss">시즌<span class="ad-hm"> 테마</span></a>
     <a href="#bgm" data-nav="bgm" class="ad-bgm">BGM</a>
+    <a href="#links" data-nav="links" class="ad-lk">배너</a>
   </nav>
   <span class="ad-sp"></span>
   <a class="ad-ghost" id="adSite" href="./" target="_blank" rel="noopener" hidden>사이트 보기 ↗</a>
@@ -233,6 +234,16 @@
   </footer>
 </main>
 
+<!-- 배너 교환 목록 (assets/admin/links-admin.js) -->
+<main class="ad-view" id="vLinks" hidden>
+  <div class="pm lk" id="lkRoot"></div>
+  <footer class="ad-foot pm-foot" id="lkFoot" hidden>
+    <span class="ad-state" id="lkState"></span>
+    <span class="ad-sp"></span>
+    <button type="button" class="ad-btn pri" id="lkSave">저장</button>
+  </footer>
+</main>
+
 <!-- 입력창 (링크 · HTML 블록 등) -->
 <div class="ad-modal" id="md" hidden>
   <div class="md-in">
@@ -256,5 +267,6 @@
 <script src="assets/admin/prompt-admin.js"></script>
 <script src="assets/admin/season-admin.js"></script>
 <script src="assets/admin/bgm-admin.js"></script>
+<script src="assets/admin/links-admin.js"></script>
 </body>
 </html>
