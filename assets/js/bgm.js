@@ -159,7 +159,7 @@
     });
     function up(e){
       if (!dd) return; var moved = dd.mv; dd = null; lp.classList.remove('drag');
-      if (moved){ var r = lp.getBoundingClientRect(); LS.set('sy-bgm-pos', JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); }
+      if (moved){ var r = lp.getBoundingClientRect(); LS.set(POS_KEY, JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); }
       else if (e.type === 'pointerup' && e.target.closest('.bl-disc, .bl-grip')) toggle();
     }
     lp.addEventListener('pointerup', up); lp.addEventListener('pointercancel', up);
@@ -169,6 +169,12 @@
     var vv = $('.bl-vol', lp); vv.value = VOL; vv.style.setProperty('--v', VOL + '%');
     vv.addEventListener('input', function(){ this.style.setProperty('--v', this.value + '%'); setVol(this.value); var s2 = sheet && $('.bs-vol', sheet); if (s2){ s2.value = this.value; s2.style.setProperty('--v', this.value + '%'); } });
     addEventListener('resize', function(){ if (lp.classList.contains('show')) place(); });
+    /* 홈 : 로딩 화면이 걷히고 포스터 자리가 잡힌 뒤 한 번 더 맞추기 (옮긴 적 없을 때만) */
+    if (IS_HOME){
+      var re = function(){ if (lp.classList.contains('show') && !LS.get(POS_KEY)) place(); };
+      addEventListener('load', re);
+      try { new MutationObserver(function(){ if (!D.documentElement.classList.contains('booting')) re(); }).observe(D.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch(e){}
+    }
 
     /* 모바일 : 시트 */
     sheet = D.createElement('div'); sheet.className = 'bgm-sheet'; sheet.hidden = true;
@@ -192,8 +198,10 @@
     if (on){ sheet.hidden = false; requestAnimationFrame(function(){ sheet.classList.add('on'); }); ui(); }
     else { sheet.classList.remove('on'); setTimeout(function(){ if (!sheet.classList.contains('on')) sheet.hidden = true; }, 280); }
   }
-  /* LP 위치 : 저장한 자리 (화면 비율) · 처음엔 왼쪽 위 (SYRINGE 로고 왼쪽 빈 자리)
-     · 화면 끝까지 옮길 수 있고, 오른쪽 절반에 두면 글 상자가 왼쪽으로 펼쳐져요 */
+  /* LP 위치 : 저장한 자리 (화면 비율) · 처음엔 홈 포스터 왼쪽 위 빈 자리 (SYRINGE 로고 위)
+     · 화면 끝까지 옮길 수 있고, 오른쪽 절반에 두면 글 상자가 왼쪽으로 펼쳐져요
+     · 홈에서 옮긴 자리는 홈 전용으로 따로 저장돼요 (다른 화면 자리와 섞이지 않게) */
+  var IS_HOME = (window.SY_ROUTE || 'home') === 'home', POS_KEY = IS_HOME ? 'sy-bgm-pos-home' : 'sy-bgm-pos';
   function pos(x, y){
     var w = lp.offsetWidth || 120, h = lp.offsetHeight || 120, top = 64, bot = 84;
     x = Math.max(8, Math.min(innerWidth - w - 8, x)); y = Math.max(top, Math.min(innerHeight - h - bot, y));
@@ -201,11 +209,11 @@
     lp.classList.toggle('flip', x + w / 2 > innerWidth / 2);
   }
   function place(){
-    var p = null; try { p = JSON.parse(LS.get('sy-bgm-pos') || 'null'); } catch(e){}
+    var p = null; try { p = JSON.parse(LS.get(POS_KEY) || 'null'); } catch(e){}
     if (p) { pos(p.x * innerWidth, p.y * innerHeight); return; }
-    /* 처음 : 홈 포스터(#syHero) 왼쪽 위, D+ 다이얼 위쪽 빈 자리 · 포스터가 없으면 화면 비율로 */
+    /* 처음 : 홈 포스터(#syHero) 왼쪽 위 모서리 빈 자리 (로고 S 를 가리지 않게) · 포스터가 없으면 화면 비율로 */
     var hero = D.getElementById('syHero'), hr = hero && hero.offsetParent ? hero.getBoundingClientRect() : null;
-    if (hr && hr.width > 300) pos(hr.left + hr.width * .11, hr.top + hr.height * .41);
+    if (hr && hr.width > 300) pos(hr.left + Math.max(18, hr.width * .03), hr.top + Math.max(18, hr.height * .06));
     else pos(innerWidth * .12, innerHeight * .32);
   }
 

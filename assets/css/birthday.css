@@ -1,0 +1,54 @@
+/* ══════════════════════════════════════════════════════════════
+   SYRINGE — 생일 연출 (홈 포스터) · assets/js/birthday.js 와 한 세트
+   생일 당일에만 #syHero 에 .is-bday 가 붙어요. 평소엔 아무것도 안 바뀌어요.
+══════════════════════════════════════════════════════════════ */
+
+/* ① 다이얼 자리 케이크 : 눈금 · 바깥 링은 그대로 두고 가운데 숫자만 케이크로 */
+#syHero.is-bday .hp-dc{display:none}
+.bd-cake{position:absolute;inset:12%;z-index:3;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;
+  filter:drop-shadow(0 16px 22px rgba(9,62,112,.38));transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.bd-cake:hover{transform:scale(1.03)}
+.bd-cake:active{transform:scale(.97)}
+.bd-cake:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.bd-cake-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bd-plate{fill:#fff}
+.bd-ring{fill:none;stroke:#CDE9F7;stroke-width:1.2;stroke-dasharray:1.5 4}
+.bd-flame{transform-box:fill-box;transform-origin:50% 100%;animation:bdFlick 2.4s ease-in-out infinite}
+@keyframes bdFlick{0%,100%{transform:scaleY(1);opacity:1}50%{transform:scaleY(.82);opacity:.8}}
+.bd-flames{transition:opacity .35s ease,transform .35s ease}
+.bd-smoke{opacity:0}
+.bd-cake.is-off .bd-flames{opacity:0;transform:translateY(3px)}
+.bd-cake.is-off .bd-smoke{animation:bdSmoke 2.6s ease-out forwards}
+@keyframes bdSmoke{0%{opacity:0;transform:translateY(2px)}15%{opacity:.85}100%{opacity:0;transform:translateY(-16px)}}
+.bd-tip{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);height:18px;padding:0 8px;border-radius:999px;display:inline-flex;align-items:center;
+  background:var(--blue,#2FA4DE);color:#fff;font-weight:800;font-size:8px;letter-spacing:.12em;white-space:nowrap;pointer-events:none}
+
+/* ② 로고 위 문구 · 아래 칩 */
+#syHero.is-bday .hp-eye .m:not(.bd-m){display:none}
+#syHero.is-bday .hp-eye .bd-m{color:#fff}
+#syHero.is-bday .hp-pair span:not(.bd){display:none}
+.hp-pair span.bd-hb{background:#fff;color:var(--blue2,#1E8FD6);box-shadow:0 6px 14px -8px rgba(9,62,112,.5)}
+.hp-pair span.bd-fr{gap:5px}
+.hp-pair span.bd-fr svg{width:10px;height:10px;fill:#fff;animation:bdBeat 2.4s ease-in-out infinite}
+@keyframes bdBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.22)}28%{transform:scale(1)}42%{transform:scale(1.14)}}
+
+/* ③ 꽃가루 : 포스터 안에서만, 글자 뒤로 */
+.bd-cf{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.bd-cf i{position:absolute;top:-14px;width:6px;height:10px;border-radius:1.5px;opacity:.9;animation:bdFall 7s linear infinite}
+.bd-cf i.r{width:7px;height:7px;border-radius:50%}
+.bd-cf i.c0{background:#fff}
+.bd-cf i.c1{background:#CDE9F7}
+.bd-cf i.c2{background:#F3B94B}
+.bd-cf i.c3{background:#A6DDF6}
+@keyframes bdFall{0%{top:-14px;transform:translateX(0) rotate(0)}50%{transform:translateX(14px) rotate(200deg)}100%{top:calc(100% + 14px);transform:translateX(-6px) rotate(400deg)}}
+
+/* 좁은 화면 : 칩 하나 줄이기 */
+@media (min-width:861px) and (max-width:1100px) and (min-height:600px){ .hp-pair span.bd-rx{display:none} }
+@media not all and (min-width:861px) and (min-height:600px){
+  .hp-pair span.bd-rx{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .bd-flame,.hp-pair span.bd-fr svg{animation:none}
+  .bd-cf{display:none}
+}
