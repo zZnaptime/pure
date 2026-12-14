@@ -32,6 +32,7 @@
 
 /* ══════════════ 창 = 서류철 (프로그램 창 틀 없음) ══════════════ */
 .app-vault,.app-vault.focus,.app-vault.dragging{background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
   filter:drop-shadow(0 22px 26px rgba(13,90,150,.26)) drop-shadow(0 2px 3px rgba(13,90,150,.12));pointer-events:none}
 .app-vault > *{pointer-events:auto}
 .app-vault .wgrip{pointer-events:auto}
