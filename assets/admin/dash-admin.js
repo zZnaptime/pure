@@ -44,7 +44,7 @@
           '<section class="pm-box db-rx"><h2>빠른 처방</h2><div class="db-chips">' +
             '<a href="#new">새 글</a><a href="#bgm">BGM 바꾸기</a><button type="button" data-a="lkadd">배너 추가</button><a href="./" target="_blank" rel="noopener">사이트 보기 ↗</a>' +
           '</div>' +
-          '<p class="db-git"><i class="ad-live"></i>GitHub 저장소 연결됨' + (c.owner && c.repo ? ' · ' + esc(c.owner + '/' + c.repo) : '') + (act ? '<a href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') + '</p></section>' +
+          '<p class="db-git"><i class="ad-live"></i>저장소 연결됨' + (act ? '<a href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') + '</p></section>' +
         '</div>' +
       '</div>' +
       '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>';
