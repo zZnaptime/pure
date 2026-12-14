@@ -820,7 +820,8 @@
 
   /* 프롬프트 관리 (assets/admin/prompt-admin.js) 가 같이 쓰는 도구 */
   window.SY_ADMIN = { gh: gh, raw: raw, rawBin: rawBin, commit: commit, toast: toast, modal: modal, esc: esc,
-    list: list, parseMd: parseMd, dateStr: dateStr, kstNow: kstNow, isSched: isSched, whenText: whenText, scanUnbuilt: scanUnbuilt, cfg: function(){ return CFG; } };
+    list: list, parseMd: parseMd, dateStr: dateStr, kstNow: kstNow, isSched: isSched, whenText: whenText, scanUnbuilt: scanUnbuilt, cfg: function(){ return CFG; },
+    seasonSvg: function(sz){ return SICON[seasonKind(sz)]; } };
 
   route();
 })();

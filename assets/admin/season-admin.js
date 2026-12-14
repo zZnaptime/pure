@@ -41,13 +41,13 @@
   function heatBox(c){
     if (!c.seasons.some(function(s){ return s.id === 'summer'; })) return '';
     var h = c.heat, last = h.tiers.length - 1;
-    return '<div class="pm-box"><h2>여름 홈 배지 <small>서울 체감온도 · 날씨를 못 불러오면 오늘의 처방</small></h2>' +
+    return '<div class="pm-box ss-box"><h2><span class="tg">HEAT</span>여름 홈 배지 <small>서울 체감온도 기준 · 날씨를 불러오지 못하면 오늘의 처방 표시</small></h2>' +
       '<label class="ad-f ht-place"><span>윗줄 이름 <small>· 라벨 뒤에 붙음 (예: HEAT · AEGIS)</small></span><input data-h="place" value="' + esc(h.place) + '" placeholder="AEGIS"></label>' +
-      '<div class="ht-tiers">' + h.tiers.map(function(t, i){
+      '<div class="ht-tiers"><div class="ht-row ht-cap"><span>체감온도</span><span>라벨</span><span>문구</span></div>' + h.tiers.map(function(t, i){
         return '<div class="ht-row">' +
-          '<label class="ad-f"><span>' + (i === last ? '나머지' : '체감온도') + '</span>' + (i === last ? '<input value="그 아래 전부" disabled>' : '<input data-h="' + i + ':min" value="' + esc(isFinite(t.min) ? t.min : '') + '" inputmode="numeric"><i>° 이상</i>') + '</label>' +
-          '<label class="ad-f"><span>라벨</span><input data-h="' + i + ':label" value="' + esc(t.label) + '" placeholder="HEAT"></label>' +
-          '<label class="ad-f"><span>문구</span><input data-h="' + i + ':msg" value="' + esc(t.msg) + '" placeholder="폭염 주의 · 수분 보충 필요"></label>' +
+          '<label class="ad-f ht-min">' + (i === last ? '<input value="그 아래 전부" disabled aria-label="체감온도">' : '<input data-h="' + i + ':min" value="' + esc(isFinite(t.min) ? t.min : '') + '" inputmode="numeric" aria-label="체감온도"><i>° 이상</i>') + '</label>' +
+          '<label class="ad-f"><input data-h="' + i + ':label" value="' + esc(t.label) + '" placeholder="HEAT" aria-label="라벨"></label>' +
+          '<label class="ad-f"><input data-h="' + i + ':msg" value="' + esc(t.msg) + '" placeholder="폭염 주의 · 수분 보충 필요" aria-label="문구"></label>' +
           '</div>';
       }).join('') + '</div>' +
       '<label class="ad-f"><span>오늘의 처방 <small>· 한 줄에 하나 · 날짜마다 돌아가며 표시 (Rx · ' + esc(h.place || 'AEGIS') + ')</small></span><textarea data-h="rx" rows="6">' + esc(h.rx.join('\n')) + '</textarea></label>' +
@@ -62,47 +62,61 @@
       'window.SY_SEASON_CONF = ' + JSON.stringify({ v: c.v, mode: c.mode, seasons: c.seasons, heat: cleanHeat(c.heat) }, null, 2) + ';\n';
   }
   function b64(t){ var u = new TextEncoder().encode(t), s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
-  function setDirty(v){ S.dirty = v; var st = $('#ssState'); if (st) st.textContent = v ? '저장 안 됨' : ''; }
+  function setDirty(v){ S.dirty = v; var st = $('#ssState'); if (st) st.textContent = v ? '변경 사항 있음 · 저장 후 1~2분 뒤 사이트에 반영' : ''; }
 
+  function ico(sz){ var f = A().seasonSvg; return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (f ? f(sz) : '') + '</svg>'; }
   function render(){
     var c = S.conf, act = activeNow(c), t = today();
-    var modes = [['auto', '자동', '기간대로 저절로 켜지고 꺼져요'], ['off', '끄기', '시즌 테마를 쓰지 않아요']].concat(c.seasons.map(function(s){ return [s.id, s.name + ' 지금 켜기', '기간 상관없이 바로 켜요']; }));
+    var MODE = { auto: '자동 · 기간에 맞춰 적용', off: '끄기 · 시즌 테마 사용 안 함' };
+    var modes = [['auto', '자동', '기간에 맞춰 자동으로 켜고 끕니다', null], ['off', '끄기', '시즌 테마를 쓰지 않습니다', null]]
+      .concat(c.seasons.map(function(s){ return [s.id, s.name + ' 지금 켜기', '기간과 관계없이 바로 켭니다', s]; }));
     root.innerHTML =
-      '<div class="ss-now ' + (act ? 'on' : '') + '"><i></i><div><small>오늘 ' + pad(Math.floor(t / 100)) + '-' + pad(t % 100) + ' 기준</small><b>' + (act ? esc(act.name) + ' 테마가 켜져 있어요' : '기본 테마예요 (시즌 테마 꺼짐)') + '</b></div></div>' +
-      '<div class="pm-box"><h2>켜는 방식</h2><div class="ss-modes" role="radiogroup">' + modes.map(function(m){
+      '<div class="pm-head ph"><div><p class="db-head-tag">WARD DECOR · SEASON</p><h1>시즌 테마</h1>' +
+        '<p>기간에 맞춰 홈 화면 분위기를 바꿉니다.</p></div>' +
+        '<div class="pm-tools"><a class="ad-btn" href="./" target="_blank" rel="noopener">사이트에서 보기 ↗</a></div></div>' +
+      '<div class="ss-now' + (act ? ' on' : '') + '"><i class="ss-ic">' + ico(act) + '</i>' +
+        '<div><small>NOW · 오늘 ' + pad(Math.floor(t / 100)) + '.' + pad(t % 100) + ' 기준</small>' +
+        '<b>' + (act ? esc(act.name) + ' 테마 적용 중' : '기본 테마 (시즌 테마 꺼짐)') + '</b>' +
+        '<span>' + esc(MODE[c.mode] || '직접 켜기 · 기간과 관계없이 적용') + '</span></div>' +
+        '<em class="lk-tg' + (act ? ' on' : '') + '">' + (act ? 'ON' : 'OFF') + '</em></div>' +
+      '<div class="pm-box ss-box"><h2><span class="tg">MODE</span>켜는 방식</h2><div class="ss-modes" role="radiogroup">' + modes.map(function(m){
         return '<label class="ss-mode"><input type="radio" name="ssMode" value="' + esc(m[0]) + '"' + (c.mode === m[0] ? ' checked' : '') + '><span><b>' + esc(m[1]) + '</b><small>' + esc(m[2]) + '</small></span></label>';
       }).join('') + '</div></div>' +
-      '<div class="pm-box"><h2>시즌 기간 <small>월-일 · 해를 넘겨도 돼요 (예: 11-17 ~ 01-05)</small></h2>' + c.seasons.map(function(s, i){
-        var ok = num(s.from) > 0 && num(s.to) > 0;
-        return '<div class="ss-row">' +
-          '<div class="ss-name"><b>' + esc(s.name) + '</b><small>' + esc(s.id) + (act && act.id === s.id ? ' · <em>지금 켜짐</em>' : '') + '</small></div>' +
-          '<label class="ad-f"><span>시작</span><input data-s="' + i + ':from" value="' + esc(s.from) + '" placeholder="12-01" inputmode="numeric" maxlength="5"></label>' +
-          '<label class="ad-f"><span>끝</span><input data-s="' + i + ':to" value="' + esc(s.to) + '" placeholder="01-05" inputmode="numeric" maxlength="5"></label>' +
-          '<label class="ss-chk"><input type="checkbox" data-s="' + i + ':on"' + (s.on !== false ? ' checked' : '') + '><span>자동 사용</span></label>' +
-          '<label class="ss-chk"><input type="checkbox" data-s="' + i + ':favicon"' + (s.favicon ? ' checked' : '') + '><span>파비콘도 바꾸기</span></label>' +
-          (ok ? '' : '<p class="ss-err">날짜는 12-01 처럼 월-일 로 적어 주세요</p>') +
+      '<div class="pm-box ss-box"><h2><span class="tg">PERIOD</span>시즌 기간 <small>월-일 · 해를 넘기는 기간도 가능 (예: 11-17 ~ 01-05)</small></h2><div class="ss-list">' + c.seasons.map(function(s, i){
+        var ok = num(s.from) > 0 && num(s.to) > 0, now = act && act.id === s.id;
+        return '<div class="ss-row' + (now ? ' now' : '') + '">' +
+          '<div class="ss-name"><i class="ss-ic">' + ico(s) + '</i><span><b>' + esc(s.name) + (now ? ' <em>적용 중</em>' : '') + '</b><small>' + esc(s.id) + '</small></span></div>' +
+          '<div class="ss-dates">' +
+            '<label class="ad-f"><span>시작</span><input data-s="' + i + ':from" value="' + esc(s.from) + '" placeholder="12-01" inputmode="numeric" maxlength="5"></label><i>~</i>' +
+            '<label class="ad-f"><span>끝</span><input data-s="' + i + ':to" value="' + esc(s.to) + '" placeholder="01-05" inputmode="numeric" maxlength="5"></label>' +
+          '</div>' +
+          '<div class="ss-sw">' +
+            '<label class="ss-chk"><input type="checkbox" data-s="' + i + ':on"' + (s.on !== false ? ' checked' : '') + '><span>자동 사용</span></label>' +
+            '<label class="ss-chk"><input type="checkbox" data-s="' + i + ':favicon"' + (s.favicon ? ' checked' : '') + '><span>파비콘 변경</span></label>' +
+          '</div>' +
+          (ok ? '' : '<p class="ss-err">날짜는 12-01 처럼 월-일 형식으로 입력합니다</p>') +
           '</div>';
-      }).join('') + '</div>' + heatBox(c) +
-      '<div class="pm-box"><h2>미리보기 <small>내 브라우저 탭에서만 바뀌어요 · 다른 사람에겐 영향 없어요</small></h2><div class="ss-prev">' +
-        c.seasons.map(function(s){ return '<a class="ad-btn" href="./?season=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">' + esc(s.name) + ' 보기 ↗</a>'; }).join('') +
-        '<a class="ad-btn" href="./?season=off" target="_blank" rel="noopener">기본 테마 보기 ↗</a><a class="ad-btn" href="./?season=auto" target="_blank" rel="noopener">원래대로 ↗</a></div></div>';
+      }).join('') + '</div></div>' + heatBox(c) +
+      '<div class="pm-box ss-box"><h2><span class="tg">PREVIEW</span>미리보기 <small>내 브라우저 탭에서만 바뀌며 방문자에게는 영향 없음</small></h2><div class="ss-prev">' +
+        c.seasons.map(function(s){ return '<a class="ad-btn" href="./?season=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">' + ico(s) + esc(s.name) + ' ↗</a>'; }).join('') +
+        '<a class="ad-btn" href="./?season=off" target="_blank" rel="noopener">' + ico(null) + '기본 테마 ↗</a><a class="ad-btn" href="./?season=auto" target="_blank" rel="noopener">원래대로 ↗</a></div></div>';
     $('#ssFoot').hidden = false;
   }
 
   function load(){
     root.innerHTML = '<p class="ad-empty">불러오는 중…</p>';
     A().raw(PATH).then(function(t){ S.conf = parse(t); setDirty(false); render(); })
-      .catch(function(e){ root.innerHTML = '<p class="ad-empty">설정 파일을 못 불러왔어요 (' + esc(e && e.message || e) + ')<br>assets/js/season-config.js 가 저장소에 있는지 확인해 주세요.</p>'; });
+      .catch(function(e){ root.innerHTML = '<p class="ad-empty">설정 파일을 불러오지 못했습니다 (' + esc(e && e.message || e) + ')<br>assets/js/season-config.js 파일이 저장소에 있는지 확인이 필요합니다.</p>'; });
   }
   function save(){
     if (S.busy || !S.conf) return;
     var bad = S.conf.seasons.some(function(s){ return num(s.from) < 0 || num(s.to) < 0; });
-    if (bad){ A().toast('날짜 형식을 확인해 주세요 (예: 12-01)'); return; }
+    if (bad){ A().toast('날짜 형식 확인 필요 (예: 12-01)', true); return; }
     S.busy = true; $('#ssSave').disabled = true; $('#ssState').textContent = '저장 중…';
     S.conf.v = (S.conf.v || 1) + 1;   /* 캐시 새로고침용 번호 */
     A().commit([{ path: PATH, b64: b64(build(S.conf)) }], '시즌 테마 설정 변경 (Syringe 관리)').then(function(){
-      setDirty(false); A().toast('저장했어요 · 1~2분 뒤 사이트에 반영돼요'); render();
-    }).catch(function(e){ S.conf.v--; $('#ssState').textContent = '저장 실패'; A().toast('저장 실패 : ' + (e && e.message || e)); })
+      setDirty(false); A().toast('저장 완료 · 1~2분 뒤 사이트에 반영'); render();
+    }).catch(function(e){ S.conf.v--; $('#ssState').textContent = '저장 실패'; A().toast('저장 실패 : ' + (e && e.message || e), true); })
       .then(function(){ S.busy = false; $('#ssSave').disabled = false; });
   }
 

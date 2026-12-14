@@ -44,7 +44,7 @@
         '<a class="ad-btn" href="./" target="_blank" rel="noopener">사이트 보기 ↗</a>' +
         (act ? '<a class="ad-btn" href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') +
       '</nav>' +
-      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준 · 같은 사람은 하루 1번</small></h2><p class="db-load">불러오는 중…</p></section>' +
+      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>' +
       '<div class="db-2">' +
         '<section class="pm-box" id="dbSched"><h2>' + tg('dbSched') + '예약 글</h2><p class="db-load">불러오는 중…</p></section>' +
         '<section class="pm-box" id="dbRecent"><h2>' + tg('dbRecent') + '최근 글</h2><p class="db-load">불러오는 중…</p></section>' +
@@ -72,7 +72,7 @@
   function fail(id, h2, e){ put(id, h2, '<p class="db-empty">불러오지 못했습니다 (' + esc(e && e.message || e) + ')</p>'); }
 
   /* ════════ 방문자 ════════ */
-  var VH = '방문자 <small>한국 시간 기준 · 같은 사람은 하루 1번</small>';
+  var VH = '방문자 <small>한국 시간 기준</small>';
   function loadVisit(seq){
     return A().raw(VPATH).then(function(t){ return jsonIn(t); }).catch(function(e){ if (e && e.status === 404) return {}; throw e; }).then(function(c){
       if (seq !== S.seq) return;
@@ -87,7 +87,7 @@
             var n = +d.n || 0, h = Math.max(n ? 6 : 2, Math.round(n / mx * 100));
             return '<i' + (i === days.length - 1 ? ' class="now"' : '') + ' title="' + esc(d.day.slice(5).replace('-', '.') + ' · ' + num(n) + '명') + '"><span style="height:' + h + '%"></span><em>' + (+d.day.slice(8)) + '</em></i>';
           }).join('') + '</div>' : '') +
-          '<p class="db-note">내 브라우저(관리 화면이 연결된 브라우저)의 방문은 세지 않습니다 · <button type="button" data-a="vedit">Worker 주소 바꾸기</button></p>');
+          '<p class="db-note"><button type="button" data-a="vedit">Worker 변경</button></p>');
       }).catch(function(e){
         if (seq !== S.seq) return;
         vitalsVisit('–', '–', '–', '불러오지 못함');
