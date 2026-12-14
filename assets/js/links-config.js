@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 5,
+  "v": 6,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -94,6 +94,12 @@ window.SY_LINKS = {
       "desc": "내 현실은 여기야. 네 옆엔 나고, 내 앞엔 너야.",
       "href": "https://eden.zip/",
       "img": "https://club.purewith.me/banner/hongyejun.webp"
+    },
+    {
+      "title": "澪標",
+      "desc": "永遠以外の何かを愛するくらいなら、\n世界ごと捨ててやるよ。",
+      "href": "https://미오.com/",
+      "img": "https://club.purewith.me/banner/owa.gif"
     }
   ]
 };
