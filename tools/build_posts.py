@@ -330,8 +330,15 @@ def make_pages(items):
                 'og': og_tags(title, d, img, base + it['slug'], site),
                 'title': H.escape(title), 'target': H.escape(target, quote=True), 'target_js': json.dumps(target), 'canon': H.escape(base + it['slug'], quote=True)})
             made += 1
-    # ③ 404
-    open(os.path.join(ROOT, '404.html'), 'w', encoding='utf-8').write(NOT_FOUND % {'base': H.escape(base, quote=True), 'site': H.escape(site)})
+    # ③ 404 : 직접 만든 404.html 이 있으면 그대로 두고, 없을 때만 기본 화면을 만들어요
+    nf = os.path.join(ROOT, '404.html')
+    keep = False
+    if os.path.exists(nf):
+        keep = '<!-- sy-auto-404 -->' not in open(nf, encoding='utf-8', errors='ignore').read()
+    if keep:
+        print('404 : 직접 만든 404.html 유지')
+    else:
+        open(nf, 'w', encoding='utf-8').write(NOT_FOUND % {'base': H.escape(base, quote=True), 'site': H.escape(site)})
     print('짧은 주소 페이지 : %d개 · 미리보기 카드 : %s' % (made, og_img))
 
 
@@ -353,6 +360,7 @@ REDIRECT = """<!doctype html>
 """
 
 NOT_FOUND = """<!doctype html>
+<!-- sy-auto-404 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
