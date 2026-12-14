@@ -1,18 +1,31 @@
 /* ══════════════════════════════════════════════════════════════
    SYRINGE — 생일 연출 (홈 포스터) · assets/js/birthday.js 와 한 세트
+   캔버스 '생일' 시안 그대로 : 포스터가 흰색으로 뒤집히고 다이얼 자리에 주사기 촛불 케이크
    생일 당일에만 #syHero 에 .is-bday 가 붙어요. 평소엔 아무것도 안 바뀌어요.
 ══════════════════════════════════════════════════════════════ */
 
-/* ① 다이얼 자리 케이크 : 눈금 · 바깥 링은 그대로 두고 가운데 숫자만 케이크로 */
-#syHero.is-bday .hp-dc{display:none}
-.bd-cake{position:absolute;inset:12%;z-index:3;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;
-  filter:drop-shadow(0 16px 22px rgba(9,62,112,.38));transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.bd-cake:hover{transform:scale(1.03)}
-.bd-cake:active{transform:scale(.97)}
-.bd-cake:focus-visible{outline:2px solid #fff;outline-offset:4px}
+/* ── 포스터 : 흰 바탕 + 하늘 격자 + 오른쪽 하늘빛 번짐 + 왼쪽 아래 점 ── */
+#sy-home #syHero.is-bday{color:#0D5A96;
+  background:
+    linear-gradient(rgba(47,164,222,.07) 1px,transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg,rgba(47,164,222,.07) 1px,transparent 1px) 0 0/32px 32px,
+    radial-gradient(55% 75% at 86% 40%,#E3F3FC,transparent 70%),
+    #FFFFFF;
+  box-shadow:0 0 0 1px #DDE9F1}
+#sy-home #syHero.is-bday::before{background:radial-gradient(circle,rgba(47,164,222,.32) 1.15px,transparent 1.6px) 0 0/8px 8px}
+
+/* 오른쪽 위 칩 : 날짜 칩 자리에 BIRTHDAY WARD */
+#syHero.is-bday .hp-notch .sy-aegis{display:none}
+#syHero.is-bday .hp-chip.bd-ward{gap:7px;background:#2FA4DE;color:#fff;font-weight:900;box-shadow:none}
+
+/* ── 다이얼 자리 : 케이크 (원래 눈금 · 숫자는 숨김) ── */
+#syHero.is-bday .hp-dial{width:clamp(130px,23cqw,240px)}
+#syHero.is-bday .hp-dial > svg,#syHero.is-bday .hp-dc{display:none}
+.bd-cake{position:absolute;inset:0;z-index:2;padding:0;border:0;background:none;cursor:pointer;border-radius:50%}
+.bd-cake:focus-visible{outline:2px solid #2FA4DE;outline-offset:4px}
 .bd-cake-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.bd-plate{fill:#fff}
-.bd-ring{fill:none;stroke:#CDE9F7;stroke-width:1.2;stroke-dasharray:1.5 4}
+.bd-spin{transform-origin:0 0;animation:bdSpin 80s linear infinite}
+@keyframes bdSpin{to{transform:rotate(360deg)}}
 .bd-flame{transform-box:fill-box;transform-origin:50% 100%;animation:bdFlick 2.4s ease-in-out infinite}
 @keyframes bdFlick{0%,100%{transform:scaleY(1);opacity:1}50%{transform:scaleY(.82);opacity:.8}}
 .bd-flames{transition:opacity .35s ease,transform .35s ease}
@@ -20,35 +33,54 @@
 .bd-cake.is-off .bd-flames{opacity:0;transform:translateY(3px)}
 .bd-cake.is-off .bd-smoke{animation:bdSmoke 2.6s ease-out forwards}
 @keyframes bdSmoke{0%{opacity:0;transform:translateY(2px)}15%{opacity:.85}100%{opacity:0;transform:translateY(-16px)}}
-.bd-tip{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);height:18px;padding:0 8px;border-radius:999px;display:inline-flex;align-items:center;
-  background:var(--blue,#2FA4DE);color:#fff;font-weight:800;font-size:8px;letter-spacing:.12em;white-space:nowrap;pointer-events:none}
 
-/* ② 로고 위 문구 · 아래 칩 */
+/* ── 로고 위 문구 ── */
+#syHero.is-bday .hp-eye{color:#1E8FD6}
+#syHero.is-bday .hp-eye i{background:#BFE0F2}
 #syHero.is-bday .hp-eye .m:not(.bd-m){display:none}
-#syHero.is-bday .hp-eye .bd-m{color:#fff}
-#syHero.is-bday .hp-pair span:not(.bd){display:none}
-.hp-pair span.bd-hb{background:#fff;color:var(--blue2,#1E8FD6);box-shadow:0 6px 14px -8px rgba(9,62,112,.5)}
-.hp-pair span.bd-fr{gap:5px}
-.hp-pair span.bd-fr svg{width:10px;height:10px;fill:#fff;animation:bdBeat 2.4s ease-in-out infinite}
-@keyframes bdBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.22)}28%{transform:scale(1)}42%{transform:scale(1.14)}}
+#syHero.is-bday .hp-eye .bd-m{color:#0D5A96}
 
-/* ③ 꽃가루 : 포스터 안에서만, 글자 뒤로 */
-.bd-cf{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
-.bd-cf i{position:absolute;top:-14px;width:6px;height:10px;border-radius:1.5px;opacity:.9;animation:bdFall 7s linear infinite}
-.bd-cf i.r{width:7px;height:7px;border-radius:50%}
-.bd-cf i.c0{background:#fff}
-.bd-cf i.c1{background:#CDE9F7}
-.bd-cf i.c2{background:#F3B94B}
-.bd-cf i.c3{background:#A6DDF6}
-@keyframes bdFall{0%{top:-14px;transform:translateX(0) rotate(0)}50%{transform:translateX(14px) rotate(200deg)}100%{top:calc(100% + 14px);transform:translateX(-6px) rotate(400deg)}}
+/* ── SYRINGE 로고 : 하늘색 글자, 알약 I 는 흰 몸통 + 하늘 테 ── */
+#sy-home #syHero.is-bday .hp-t{color:#2FA4DE}
+#sy-home #syHero.is-bday .hp-t .cap{background:linear-gradient(#fff 0 50%,#2FA4DE 50%);box-shadow:inset 0 0 0 .03em #2FA4DE}
 
-/* 좁은 화면 : 칩 하나 줄이기 */
-@media (min-width:861px) and (max-width:1100px) and (min-height:600px){ .hp-pair span.bd-rx{display:none} }
-@media not all and (min-width:861px) and (min-height:600px){
-  .hp-pair span.bd-rx{display:none}
-}
+/* ── 로고 아래 : HAPPY BIRTHDAY, 이름 + 처방 알약 ── */
+#syHero.is-bday .hp-pair > b:not(.bd-b),#syHero.is-bday .hp-pair span:not(.bd){display:none}
+#syHero.is-bday .hp-pair b.bd-b{font-weight:900;font-size:26px;line-height:1;letter-spacing:-.04em;margin-right:4px;color:#0D5A96}
+#syHero.is-bday .hp-pair b.bd-b i{font-style:normal;font-weight:300;color:#3FD0AC;margin:0 .2em;opacity:1}
+#syHero.is-bday .hp-pair span.bd-rx{height:26px;padding:0 12px;border-radius:999px;background:#2FA4DE;color:#fff;font-weight:900;font-size:10px;letter-spacing:.04em;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ── 오른쪽 아래 : FROM 칩 ── */
+.bd-fr{position:absolute;z-index:2;right:60px;bottom:24px;display:flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;background:#0D5A96;color:#fff;font-weight:800;font-size:9px;letter-spacing:.16em;white-space:nowrap}
+.bd-fr svg{width:12px;height:12px;fill:none;stroke:#6EE7C8;stroke-width:2.2;stroke-linecap:round}
+
+/* ── 꽃가루 ── */
+.bd-cf{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.bd-cf i{position:absolute;top:0;display:block;animation:bdFall 6s linear infinite}
+@keyframes bdFall{0%{transform:translateY(-40px) rotate(0deg);opacity:0}8%{opacity:1}100%{transform:translateY(470px) rotate(340deg);opacity:.9}}
+.bd-cf .d7{width:7px;height:7px;border-radius:50%}
+.bd-cf .d6{width:6px;height:6px;border-radius:50%}
+.bd-cf .d5{width:5px;height:5px;border-radius:50%}
+.bd-cf .b{background:#2FA4DE}
+.bd-cf .m{background:#6EE7C8}
+.bd-cf .y{background:#F3B94B}
+.bd-cf .x{width:10px;height:10px;--c:#2FA4DE;background:linear-gradient(var(--c),var(--c)) 50% 50%/2.4px 100% no-repeat,linear-gradient(var(--c),var(--c)) 50% 50%/100% 2.4px no-repeat}
+.bd-cf .x.b{width:9px;height:9px}
+.bd-cf .x.m{--c:#6EE7C8}
+.bd-cf .x.a{--c:#A6DDF6}
+.bd-cf .s{width:14px;height:6px;border-radius:3px}
+.bd-cf .s.ab{background:linear-gradient(90deg,#A6DDF6 50%,#2FA4DE 50%)}
+.bd-cf .s.wm{background:linear-gradient(90deg,#fff 50%,#6EE7C8 50%);box-shadow:0 0 0 1px #BFE0F2}
+
+/* ── 앱 패널 아래 띠 : 하늘색 띠 + 흰 글자 ── */
+html.sy-bday #sy-home .hp-ribbon{height:32px;background:#2FA4DE;color:#fff;box-shadow:none;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+html.sy-bday #sy-home .hp-ribbon span{font-size:10px;line-height:32px;letter-spacing:.2em;animation-duration:30s}
+
+/* 좁은 화면 : 처방 알약이 FROM 칩과 겹치지 않게 빼기 */
+@media not all and (min-width:1101px){ #syHero.is-bday .hp-pair span.bd-rx{display:none} }
 
 @media (prefers-reduced-motion:reduce){
-  .bd-flame,.hp-pair span.bd-fr svg{animation:none}
+  .bd-flame,.bd-spin{animation:none}
   .bd-cf{display:none}
 }
