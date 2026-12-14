@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 3,
+  "v": 4,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -24,12 +24,6 @@ window.SY_LINKS = {
       "img": "https://club.purewith.me/banner/ownedbyfeather.gif"
     },
     {
-      "title": "scene number 999",
-      "desc": "SYNDROME ୨୧ LIA",
-      "href": "https://신드롬.com/",
-      "img": "https://club.purewith.me/banner/romlia.gif"
-    },
-    {
       "title": "Limbic System",
       "desc": "되어줄게 네 인생의 유일한 변수",
       "href": "https://vance.zip",
@@ -40,6 +34,12 @@ window.SY_LINKS = {
       "desc": "떠돌던 배는 마침내 닻을 내렸고,\n바다는 비로소 잔잔해졌다.",
       "href": "https://codenamenoah.tistory.com/",
       "img": "https://club.purewith.me/banner/nxn.gif"
+    },
+    {
+      "title": "into the deep blue",
+      "desc": "대형견 임시 보호소",
+      "href": "https://puppyloves.me/",
+      "img": "https://club.purewith.me/banner/blueshu.gif"
     },
     {
       "title": "Utopia",
@@ -60,10 +60,10 @@ window.SY_LINKS = {
       "img": "https://img1.daumcdn.net/thumb/R1280x0/?scode=mtistory2&fname=https%3A%2F%2Fblog.kakaocdn.net%2Fdna%2FzmG5s%2FdJMcacZXUXq%2FAAAAAAAAAAAAAAAAAAAAAO5XKQyzmNWjq6stnvoIr3oKc6jLiXdtZOo2qcvMs3Em%2Fimg.png%3Fcredential%3DyqXZFxpELC7KVnFOS48ylbz2pIh7yKj8%26expires%3D1798729199%26allow_ip%3D%26allow_referer%3D%26signature%3DFZoItbmv5KXDmnth0B%252B8K5R4kzw%253D"
     },
     {
-      "title": "into the deep blue",
-      "desc": "대형견 임시 보호소",
-      "href": "https://puppyloves.me/",
-      "img": "https://club.purewith.me/banner/blueshu.gif"
+      "title": "scene number 999",
+      "desc": "SYNDROME ୨୧ LIA",
+      "href": "https://신드롬.com/",
+      "img": "https://club.purewith.me/banner/romlia.gif"
     },
     {
       "title": "Velvetion",
