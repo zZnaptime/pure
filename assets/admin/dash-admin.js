@@ -34,29 +34,28 @@
       '<section class="db-vitals" aria-label="오늘 현황">' +
         '<div class="db-vt now" id="vtToday"></div><div class="db-vt" id="vtYest"></div><div class="db-vt" id="vtTotal"></div><div class="db-vt" id="vtSched"></div>' +
       '</section>' +
-      '<nav class="db-quick">' +
-        '<a class="ad-btn pri" href="#new">＋ 새 글</a>' +
-        '<a class="ad-btn" href="#list">글 목록</a>' +
-        '<a class="ad-btn" href="#prompts">프롬프트</a>' +
-        '<a class="ad-btn" href="#season">시즌 테마</a>' +
-        '<a class="ad-btn" href="#bgm">BGM</a>' +
-        '<a class="ad-btn" href="#links">배너</a>' +
-        '<a class="ad-btn" href="./" target="_blank" rel="noopener">사이트 보기 ↗</a>' +
-        (act ? '<a class="ad-btn" href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') +
-      '</nav>' +
-      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>' +
-      '<div class="db-2">' +
-        '<section class="pm-box" id="dbSched"><h2>' + tg('dbSched') + '예약 글</h2><p class="db-load">불러오는 중…</p></section>' +
-        '<section class="pm-box" id="dbRecent"><h2>' + tg('dbRecent') + '최근 글</h2><p class="db-load">불러오는 중…</p></section>' +
+      '<div class="db-grid">' +
+        '<section class="pm-box db-chart" id="dbRecent"><h2>' + tg('dbRecent') + '최근 기록<a class="db-more" href="#list">글 목록 →</a></h2><p class="db-load">불러오는 중…</p></section>' +
+        '<div class="db-side">' +
+          '<section class="pm-box db-ward"><h2>' + tg('dbWard') + '지금 병동 꾸미기</h2>' +
+            '<div class="db-wrow" id="dbSeason">' + wrow(IC_SNOW, '시즌 테마', '불러오는 중…', '#season', '설정') + '</div>' +
+            '<div class="db-wrow" id="dbLinks">' + wrow(IC_LINK, '배너', '불러오는 중…', '#links', '관리') + '</div>' +
+          '</section>' +
+          '<section class="pm-box db-rx"><h2>빠른 처방</h2><div class="db-chips">' +
+            '<a href="#new">새 글</a><a href="#bgm">BGM 바꾸기</a><button type="button" data-a="lkadd">배너 추가</button><a href="./" target="_blank" rel="noopener">사이트 보기 ↗</a>' +
+          '</div>' +
+          '<p class="db-git"><i class="ad-live"></i>GitHub 저장소 연결됨' + (c.owner && c.repo ? ' · ' + esc(c.owner + '/' + c.repo) : '') + (act ? '<a href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') + '</p></section>' +
+        '</div>' +
       '</div>' +
-      '<div class="db-2">' +
-        '<section class="pm-box" id="dbSeason"><h2>' + tg('dbSeason') + '시즌 테마</h2><p class="db-load">불러오는 중…</p></section>' +
-        '<section class="pm-box" id="dbLinks"><h2>' + tg('dbLinks') + '배너 상태</h2><p class="db-load">불러오는 중…</p></section>' +
-      '</div>';
+      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>';
     vitalsVisit('–', '–', '–', '불러오는 중'); vital('vtSched', '–', '불러오는 중');
   }
   /* 칸 이름 앞 하늘 태그 */
-  var TG = { dbVisit: 'VISIT', dbSched: 'SCHEDULED', dbRecent: 'CHART', dbSeason: 'WARD', dbLinks: 'BANNER' };
+  var TG = { dbVisit: 'VISIT', dbRecent: 'CHART', dbWard: 'WARD' };
+  /* 병동 꾸미기 한 줄 : 아이콘 · 제목 · 설명 · 이동 */
+  var IC_SNOW = '<path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5 4.9 17.5"/>', IC_LINK = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
+  function wrow(ic, b, sub, href, go){ return '<i class="ss-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ic + '</svg></i><span><b>' + b + '</b><small>' + sub + '</small></span><a href="' + href + '">' + go + '</a>'; }
+  function setRow(id, ic, b, sub, href, go){ var el = $('#' + id, root); if (el) el.innerHTML = wrow(ic, b, sub, href, go); }
   function tg(id){ return TG[id] ? '<span class="tg">' + TG[id] + '</span>' : ''; }
   function today(){ var m = A().kstNow().match(/^\d{4}-(\d{2})-(\d{2})/), y = A().kstNow().slice(0, 4); if (!m) return '';
     return m[1] + '.' + m[2] + ' ' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(Date.UTC(+y, +m[1] - 1, +m[2])).getUTCDay()]; }
@@ -131,27 +130,28 @@
   }
 
   /* ════════ 글 (예약 · 최근) ════════ */
+  function md2(d){ return String(d || '').slice(5, 10).replace('-', '.'); }
+  function catTag(cat, notice){ return '<span class="db-cat' + (notice ? ' on' : '') + '">' + esc(notice ? 'NOTICE' : (cat || '미분류')) + '</span>'; }
   function loadPosts(seq){
     return A().raw('posts/posts.json').then(JSON.parse).catch(function(){ return []; }).then(function(built){
       if (seq !== S.seq) return;
-      var recent = (built || []).slice(0, 5);
-      put('dbRecent', '최근 글 <small>사이트에 공개된 글 ' + num((built || []).length) + '개</small>', recent.length ? '<ul class="db-list">' + recent.map(function(p){
-        return '<li><a href="#edit/' + encodeURIComponent(p.file || p.slug) + '"><span class="r-cat">' + esc(p.notice ? 'NOTICE' : (p.category || '미분류')) + '</span><b>' + esc(p.title) + '</b><time>' + esc(String(p.date || '').slice(0, 10)) + '</time></a></li>';
-      }).join('') + '</ul>' : '<p class="db-empty">공개된 글 없음</p>');
+      built = built || [];
       return A().scanUnbuilt(built).then(function(extra){
         if (seq !== S.seq) return;
-        var sched = extra.filter(function(x){ return A().isSched(x.meta); }).map(function(x){ return { slug: x.slug, title: x.meta.title || '(제목 없음)', date: A().dateStr(x.meta.date) }; })
+        var sched = extra.filter(function(x){ return A().isSched(x.meta); }).map(function(x){ return { slug: x.slug, m: x.meta, date: A().dateStr(x.meta.date) }; })
           .sort(function(a, b){ return a.date.localeCompare(b.date); });
+        var drafts = extra.filter(function(x){ return x.meta.draft; });
         vital('vtSched', sched.length + '<small>건</small>', sched.length ? '다음 발행 ' + esc(sched[0].date.slice(5, 16).replace('-', '.')) : '예약 없음');
-        var drafts = extra.filter(function(x){ return x.meta.draft; }).length;
-        var waiting = extra.filter(function(x){ return !x.meta.draft && !A().isSched(x.meta); }).length;
-        put('dbSched', '예약 글 <small>' + (sched.length ? sched.length + '개 · ' : '') + '임시저장 ' + drafts + '개' + (waiting ? ' · 반영 중 ' + waiting + '개' : '') + '</small>',
-          sched.length ? '<ul class="db-list">' + sched.map(function(p){
-            return '<li><a href="#edit/' + encodeURIComponent(p.slug) + '"><i class="r-tag sched">' + esc(A().whenText(p.date)) + '</i><b>' + esc(p.title) + '</b><time>' + esc(until(p.date)) + '</time></a></li>';
-          }).join('') + '</ul><p class="db-note">공개 시각이 지나면 30분 간격 확인 때 자동 배포 · GitHub 사정에 따라 몇 분~수십 분 늦을 수 있음</p>'
-          : '<p class="db-empty">예약된 글 없음<br><small>글쓰기 → 완료 → 날짜를 지금보다 뒤로 정하면 예약 발행</small></p>');
+        var rows = sched.map(function(p){
+          return '<li><a href="#edit/' + encodeURIComponent(p.slug) + '" title="' + esc(until(p.date)) + '">' + catTag(p.m.category, p.m.notice) + '<b>' + esc(p.m.title || '(제목 없음)') + '</b><span class="db-sch"><i></i>예약 · ' + esc(p.date.slice(5, 16).replace('-', '.')) + '</span></a></li>';
+        }).concat(drafts.map(function(x){
+          return '<li><a href="#edit/' + encodeURIComponent(x.slug) + '">' + catTag(x.meta.category, x.meta.notice) + '<b>' + esc(x.meta.title || '(제목 없음)') + '</b><span class="db-drf">임시저장</span></a></li>';
+        })).concat(built.slice(0, 6).map(function(p){
+          return '<li><a href="#edit/' + encodeURIComponent(p.file || p.slug) + '">' + catTag(p.category, p.notice) + '<b>' + esc(p.title) + '</b><time>' + esc(md2(p.date)) + '</time></a></li>';
+        })).slice(0, 6);
+        put('dbRecent', '최근 기록<a class="db-more" href="#list">글 목록 →</a>', rows.length ? '<ul class="db-cl">' + rows.join('') + '</ul>' : '<p class="db-empty">아직 쓴 글 없음</p>');
       });
-    }).catch(function(e){ if (seq === S.seq){ vital('vtSched', '–', '불러오지 못함'); fail('dbSched', '예약 글', e); fail('dbRecent', '최근 글', e); } });
+    }).catch(function(e){ if (seq === S.seq){ vital('vtSched', '–', '불러오지 못함'); fail('dbRecent', '최근 기록', e); } });
   }
 
   /* ════════ 시즌 ════════ */
@@ -166,11 +166,11 @@
       else if (mode !== 'auto'){ on = list.filter(function(s){ return s.id === mode; })[0] || null; how = '직접 켬'; }
       else { on = list.filter(function(s){ return s.on !== false && inRange(s, t0); })[0] || null; how = '자동 (기간대로)'; }
       var next = mode === 'auto' && !on ? list.filter(function(s){ return s.on !== false && md(s.from) > 0; }).map(function(s){ var f = md(s.from); return { s: s, k: (f - t0 + 1232) % 1232 }; }).sort(function(a, b){ return a.k - b.k; })[0] : null;
-      put('dbSeason', '시즌 테마 <small>' + esc(how) + '</small>',
-        '<div class="db-season' + (on ? ' on' : '') + '"><b>' + esc(on ? (on.name || on.id) : '기본 화면') + '</b>' +
-          '<span>' + esc(on ? (on.from && on.to ? on.from.replace('-', '.') + ' ~ ' + on.to.replace('-', '.') : '') : (next ? '다음 시즌 : ' + (next.s.name || next.s.id) + ' · ' + next.s.from.replace('-', '.') + ' 부터' : '켜진 시즌 없음')) + '</span></div>' +
-        '<p class="db-note"><a href="#season">시즌 테마에서 바꾸기 →</a></p>');
-    }).catch(function(e){ if (seq === S.seq) fail('dbSeason', '시즌 테마', e); });
+      var ic = A().seasonSvg ? A().seasonSvg(on) : IC_SNOW;
+      setRow('dbSeason', ic, on ? esc(on.name || on.id) + ' 테마 켜짐' : '기본 화면',
+        on ? (on.from && on.to ? esc(on.from.replace('-', '.') + ' – ' + on.to.replace('-', '.')) : '') + (mode !== 'auto' ? ' · 직접 켬' : '')
+           : (mode === 'off' ? '시즌 테마 꺼짐' : next ? '다음 : ' + esc(next.s.name || next.s.id) + ' · ' + esc(next.s.from.replace('-', '.')) + ' 부터' : '켜진 시즌 없음'), '#season', '설정');
+    }).catch(function(){ if (seq === S.seq) setRow('dbSeason', IC_SNOW, '시즌 테마', '불러오지 못함', '#season', '설정'); });
   }
 
   /* ════════ 배너 (이미지 불러오기 검사) ════════ */
@@ -189,17 +189,15 @@
       var c = jsonIn(t), all = [];
       if (c.mine && (c.mine.title || c.mine.img)) all.push({ title: c.mine.title || '내 배너', img: c.mine.img, mine: true });
       (c.list || []).forEach(function(b){ all.push({ title: b.title || '(제목 없음)', img: b.img, hidden: !!b.hidden }); });
-      var shown = all.filter(function(b){ return !b.hidden; });
-      put('dbLinks', '배너 상태 <small>검사 중…</small>', '<p class="db-load">이미지 ' + shown.length + '개 확인 중…</p>');
+      var shown = all.filter(function(b){ return !b.hidden; }), n = (c.list || []).length, hid = all.length - shown.length;
+      var base = '공개 ' + (n - hid) + ' · 숨김 ' + hid;
+      setRow('dbLinks', IC_LINK, '배너 ' + n + '개', base + ' · 이미지 확인 중', '#links', '관리');
       return Promise.all(shown.map(function(b){ var s = view(b.img); return s ? probe(s) : Promise.resolve(false); })).then(function(res){
         if (seq !== S.seq) return;
         var bad = shown.filter(function(b, i){ return !res[i]; });
-        put('dbLinks', '배너 상태 <small>보이는 배너 ' + shown.length + '개' + (all.length > shown.length ? ' · 숨김 ' + (all.length - shown.length) + '개' : '') + '</small>',
-          '<div class="db-season' + (bad.length ? ' bad' : ' ok') + '"><b>' + (bad.length ? '깨진 배너 ' + bad.length + '개' : '깨진 배너 없음') + '</b>' +
-            '<span>' + (bad.length ? esc(bad.slice(0, 4).map(function(b){ return b.title; }).join(' · ')) + (bad.length > 4 ? ' 외 ' + (bad.length - 4) + '개' : '') : '모든 이미지 정상 표시') + '</span></div>' +
-          '<p class="db-note">' + (bad.length ? '이미지 주소가 만료됐거나 지워진 경우 · 방금 올린 사진은 배포 전이라 깨진 것으로 보일 수 있음 · ' : '') + '<a href="#links">배너 관리 →</a></p>');
+        setRow('dbLinks', IC_LINK, '배너 ' + n + '개', base + (bad.length ? ' · <em title="' + esc(bad.map(function(b){ return b.title; }).join(' · ')) + '">깨진 이미지 ' + bad.length + '개</em>' : ''), '#links', '관리');
       });
-    }).catch(function(e){ if (seq === S.seq) fail('dbLinks', '배너 상태', e); });
+    }).catch(function(){ if (seq === S.seq) setRow('dbLinks', IC_LINK, '배너', '불러오지 못함', '#links', '관리'); });
   }
 
   /* ════════ 시작 ════════ */
@@ -215,6 +213,7 @@
       if (a === 'reload') refresh();
       else if (a === 'vsave') saveApi();
       else if (a === 'vtest') testApi();
+      else if (a === 'lkadd'){ try { sessionStorage.setItem('sy-lk-add', '1'); } catch (x){} location.hash = '#links'; }
       else if (a === 'vedit'){ var box = $('#dbVisit', root); if (box && !$('#dbApi', root)){ box.insertAdjacentHTML('beforeend', apiForm(S.visit && S.visit.api)); $('#dbApi', root).focus(); } }
     });
     root.addEventListener('keydown', function(e){ if (e.key === 'Enter' && e.target.id === 'dbApi'){ e.preventDefault(); saveApi(); } });

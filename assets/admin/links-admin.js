@@ -142,11 +142,18 @@
 
   function load(){
     root.innerHTML = '<p class="ad-empty">불러오는 중…</p>';
-    A().raw(PATH).then(function(t){ S.conf = parse(t); S.files = {}; S.orig = used().filter(mine); S.open = null; snap(); setDirty(false); render(); })
+    A().raw(PATH).then(function(t){ S.conf = parse(t); S.files = {}; S.orig = used().filter(mine); S.open = null; snap(); setDirty(false); render(); fromDash(); })
       .catch(function(e){
         if (e && e.status === 404){ S.conf = norm({}); S.files = {}; S.orig = []; S.open = null; snap(); setDirty(true); render(); A().toast('설정 파일이 없어 새로 만듭니다 · 저장 시 생성'); return; }
         root.innerHTML = '<p class="ad-empty">설정 파일을 불러오지 못했습니다 (' + esc(e && e.message || e) + ')</p>';
       });
+  }
+  /* 대시보드 '배너 추가' 로 들어왔을 때 : 빈 배너 하나 펼쳐 두기 */
+  function fromDash(){
+    var f; try { f = sessionStorage.getItem('sy-lk-add'); sessionStorage.removeItem('sy-lk-add'); } catch (x){}
+    if (!f) return;
+    S.conf.list.push(blank()); S.filter = 'all'; S.open = String(S.conf.list.length - 1); setDirty(true); render();
+    var r = root.querySelector('.lk-row.open:not(.mine)'); if (r){ r.scrollIntoView({ block: 'center' }); var inp = r.querySelector('input'); if (inp) inp.focus({ preventScroll: true }); }
   }
   function save(){
     if (S.busy || !S.conf) return;
@@ -197,31 +204,49 @@
       else if (a === 'hide'){ b.hidden = !b.hidden; setDirty(true); render(); }
       else if (a === 'del'){ if (!confirm('"' + (b.title || '제목 없음') + '" 배너를 삭제할까요? (저장해야 반영)')) return; L.splice(i, 1); S.open = null; setDirty(true); render(); }
     });
-    /* 손잡이(⋮⋮)를 끌어 순서 바꾸기 — 마우스 · 터치 모두 */
+    /* 손잡이(⋮⋮)를 끌어 순서 바꾸기 — 마우스 · 터치 모두
+       줄은 제자리에서 손가락/커서를 따라 움직이고, 다른 줄은 자리를 비켜 줌 → 놓으면 순서 확정 */
+    root.addEventListener('dragstart', function(e){ if (e.target.closest && e.target.closest('.lk-list')) e.preventDefault(); });
     root.addEventListener('pointerdown', function(e){
-      var h = e.target.closest('.lk-hd'); if (!h || e.button > 0) return;
+      var h = e.target.closest('.lk-hd'); if (!h || (e.pointerType === 'mouse' && e.button !== 0)) return;
       var row = h.closest('.lk-row'), list = row && row.parentNode; if (!list) return;
-      e.preventDefault(); row.classList.add('drag'); try { h.setPointerCapture(e.pointerId); } catch (x){}
-      function move(ev){
-        var rows = list.querySelectorAll('.lk-row'), y = ev.clientY;
-        for (var k = 0; k < rows.length; k++){
-          var r = rows[k]; if (r === row) continue; var bx = r.getBoundingClientRect();
-          if (y > bx.top && y < bx.bottom){ list.insertBefore(row, y < bx.top + bx.height / 2 ? r : r.nextSibling); break; }
-        }
+      e.preventDefault();
+      var rows = [].slice.call(list.querySelectorAll('.lk-row')), from = rows.indexOf(row), to = from;
+      var boxes = rows.map(function(r){ var b = r.getBoundingClientRect(); return { top: b.top, h: b.height }; });
+      var gap = rows.length > 1 ? boxes[1].top - boxes[0].top - boxes[0].h : 4, step = boxes[from].h + gap;
+      var y0 = e.clientY, sy0 = scrollY, id = e.pointerId, timer = 0, lastY = y0;
+      row.classList.add('drag'); list.classList.add('dragging'); D.body.classList.add('lk-grab');
+      function place(y){
+        lastY = y;
+        var dy = y - y0 + (scrollY - sy0), mid = boxes[from].top + boxes[from].h / 2 + dy - (scrollY - sy0);
+        row.style.transform = 'translateY(' + dy + 'px)';
+        to = from;
+        for (var k = 0; k < rows.length; k++){ if (k === from) continue; var c = boxes[k].top - (scrollY - sy0) + boxes[k].h / 2;
+          if (k > from && mid > c) to = Math.max(to, k); if (k < from && mid < c) to = Math.min(to, k); }
+        rows.forEach(function(r, k){ if (k === from) return;
+          r.style.transform = (k > from && k <= to) ? 'translateY(' + (-step) + 'px)' : (k < from && k >= to) ? 'translateY(' + step + 'px)' : ''; });
       }
-      function up(){
-        h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
-        row.classList.remove('drag');
-        var L = S.conf.list, order = [].map.call(list.querySelectorAll('.lk-row'), function(r){ return +r.getAttribute('data-i'); });
-        if (order.length === L.length && order.some(function(v, k){ return v !== k; })){
-          var op = S.open != null && S.open !== 'm' ? L[+S.open] : null;
-          S.conf.list = order.map(function(k){ return L[k]; });
-          if (op) S.open = String(S.conf.list.indexOf(op));
+      function auto(){   /* 화면 끝에 닿으면 저절로 스크롤 */
+        var m = 70, v = lastY < m ? -(m - lastY) / 4 : lastY > innerHeight - m ? (lastY - innerHeight + m) / 4 : 0;
+        if (v){ scrollBy(0, v); place(lastY); } timer = requestAnimationFrame(auto);
+      }
+      function move(ev){ if (ev.pointerId !== id) return; ev.preventDefault(); place(ev.clientY); }
+      function end(ev){
+        if (ev.pointerId !== id) return;
+        cancelAnimationFrame(timer);
+        D.removeEventListener('pointermove', move); D.removeEventListener('pointerup', end); D.removeEventListener('pointercancel', end);
+        D.body.classList.remove('lk-grab'); list.classList.remove('dragging');
+        rows.forEach(function(r){ r.style.transform = ''; }); row.classList.remove('drag');
+        if (ev.type === 'pointerup' && to !== from){
+          var L = S.conf.list, op = S.open != null && S.open !== 'm' ? L[+S.open] : null;
+          L.splice(to, 0, L.splice(from, 1)[0]);
+          if (op) S.open = String(L.indexOf(op));
           setDirty(true);
         }
         render();
       }
-      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      D.addEventListener('pointermove', move, { passive: false }); D.addEventListener('pointerup', end); D.addEventListener('pointercancel', end);
+      timer = requestAnimationFrame(auto);
     });
     $('#lkSave').addEventListener('click', save);
   }
