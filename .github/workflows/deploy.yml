@@ -1,24 +1,49 @@
 # 글 목록(posts/posts.json)을 만들고 사이트를 GitHub Pages 에 올려요.
 # main 브랜치에 무언가 저장(커밋)될 때마다 자동으로 실행돼요. 직접 건드릴 필요 없어요.
+#
+# 예약 발행 : 30분마다(매시 7분 · 37분) 예약 글이 공개될 차례인지만 가볍게 확인합니다.
+#   차례가 된 글이 있을 때만 다시 빌드 · 배포하고, 없으면 확인만 하고 끝납니다.
+#   GitHub 예약 실행은 몇 분~수십 분 늦게 시작될 때가 있어서, 공개 시각보다 조금 늦게 올라갈 수 있습니다.
+#   저장소에 60일 동안 아무 커밋이 없으면 GitHub 가 예약 실행을 멈춥니다 → Actions 탭에서 다시 켜기.
 name: 사이트 배포
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
 
 permissions:
   contents: write
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  # 예약 실행 때만 : 공개될 차례인 예약 글이 있는지 확인 (몇 초면 끝)
+  check:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            posts
+            tools
+
+      - name: 예약 글 확인
+        id: due
+        run: python3 tools/build_posts.py --due >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check
+    if: always() && (github.event_name != 'schedule' || needs.check.outputs.due == 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
@@ -40,6 +65,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add posts/
           git diff --cached --quiet || (git commit -m "글 목록 갱신 [skip ci]" && (git push || (git pull --rebase origin main && git push)))
+
+      - name: 공개 전 글 원본(임시저장 · 예약)은 사이트에 올리지 않기
+        run: python tools/build_posts.py --strip
 
       - uses: actions/configure-pages@v5
 

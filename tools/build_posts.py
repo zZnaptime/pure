@@ -10,13 +10,23 @@ posts/*.md  →  posts/posts.json
   - 비어 있으면 발행 순서대로 번호를 붙이고 글 파일에 적어 둬요 (한 번 붙으면 안 바뀜)  →  도메인/18
   - 예전 주소(?p=2026-10-14-200000 같은 파일 이름, 바꾸기 전 주소)도 계속 열려요
 
+예약 발행
+  - 글 date(한국 시간)가 지금보다 뒤면 예약 글입니다. 글 목록에 넣지 않고 짧은 주소 페이지도 만들지 않습니다.
+  - 그 시각이 지나면 GitHub Actions 의 예약 실행(30분마다 확인)이 다시 빌드 · 배포합니다.
+  - 예약 글 주소(번호)는 미리 비워 두어서 다른 글이 같은 번호를 가져가지 않습니다.
+  --due   : 지금 공개돼야 할 글 목록과 posts.json 이 다르면 due=true 출력 (배포가 필요한지 확인용 · pyyaml 없어도 동작)
+  --strip : 임시저장 · 예약 글의 원본(.md)을 배포 폴더에서 지우기 (배포 직전에만 · 저장소에는 그대로)
+
 --pages 로 실행하면 (GitHub Actions 에서만) 배포용 파일을 추가로 만들어요. 저장소에는 안 남아요.
   - 도메인/주소/index.html : 짧은 주소 → 홈의 그 글 창으로 연결 + 링크 미리보기 카드
   - index.html 의 미리보기 카드 태그를 홈 설정 값으로 채우기
   - 404.html : 없는 주소로 들어왔을 때 화면
 """
 import os, re, sys, json, datetime, html as H
-import yaml, markdown
+try:
+    import yaml
+except ImportError:          # --due 확인 단계는 pyyaml 없이도 돌아가게
+    yaml = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POSTS = os.path.join(ROOT, 'posts')
@@ -40,6 +50,69 @@ def to_date(v, fallback):
         except Exception:
             pass
     return fallback
+
+
+KST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def now_kst():
+    """지금 한국 시간 (분까지) · 시험용으로 SY_NOW="2026-12-20 21:00" 을 주면 그 시각"""
+    v = os.environ.get('SY_NOW', '').strip()
+    if v:
+        return to_date(v, datetime.datetime.now(KST).replace(tzinfo=None))
+    return datetime.datetime.now(KST).replace(tzinfo=None, second=0, microsecond=0)
+
+
+def read_meta(raw):
+    """글 파일 → (meta, body)"""
+    m = FM.match(raw)
+    if not m:
+        return {}, raw
+    if yaml is not None:
+        try:
+            return (yaml.safe_load(m.group(1)) or {}), m.group(2)
+        except Exception:
+            pass
+    meta = {}                # pyyaml 이 없을 때 : 확인에 필요한 칸만 간단히
+    for line in m.group(1).split('\n'):
+        mm = re.match(r'^([A-Za-z_]+)\s*:\s*(.*)$', line)
+        if not mm:
+            continue
+        v = mm.group(2).strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in '"\'':
+            try:
+                v = json.loads(v) if v[0] == '"' else v[1:-1]
+            except Exception:
+                v = v[1:-1]
+        elif v.lower() in ('true', 'yes', 'on'):
+            v = True
+        elif v.lower() in ('false', 'no', 'off', ''):
+            v = False if v else ''
+        meta[mm.group(1)] = v
+    return meta, m.group(2)
+
+
+def post_state(fn, meta, now):
+    """'draft' · 'scheduled' · 'live' 와 글 날짜"""
+    mt = re.match(r'(\d{4})-(\d{2})-(\d{2})', fn)
+    fb = datetime.datetime(int(mt.group(1)), int(mt.group(2)), int(mt.group(3))) if mt else datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(POSTS, fn)))
+    d = to_date(meta.get('date'), fb)
+    if meta.get('draft'):
+        return 'draft', d
+    return ('scheduled' if d > now else 'live'), d
+
+
+def scan():
+    """posts/*.md 전부 → [(파일 이름, meta, body, 상태, 날짜)]"""
+    now, out = now_kst(), []
+    for fn in sorted(os.listdir(POSTS)):
+        if not fn.endswith('.md'):
+            continue
+        raw = open(os.path.join(POSTS, fn), encoding='utf-8').read().replace('\r\n', '\n')
+        meta, body = read_meta(raw)
+        st, d = post_state(fn, meta, now)
+        out.append((fn, meta, body, st, d))
+    return out
 
 
 def rel(u):
@@ -92,14 +165,19 @@ def main():
     items = []
     taken = {}            # 주소 → 파일 이름
     reserved = reserved_names()
-    need_number = []
-    for fn in sorted(os.listdir(POSTS)):
-        if not fn.endswith('.md'):
-            continue
-        raw = open(os.path.join(POSTS, fn), encoding='utf-8').read().replace('\r\n', '\n')
-        m = FM.match(raw)
-        meta, body = (yaml.safe_load(m.group(1)) or {}, m.group(2)) if m else ({}, raw)
-        if meta.get('draft'):
+    import markdown
+    posts = scan()
+    # 예약 글이 이미 정해 둔 주소는 자동 번호에서 건너뛰기 (다른 글이 같은 번호를 못 가져가게)
+    held = {}
+    for fn, meta, body, st, d in posts:
+        u = norm_url(meta.get('url'))
+        if st == 'scheduled' and u:
+            held[u] = fn[:-3]
+            print('  · 예약 %s : %s 공개 예정 (주소 %s)' % (fn, d.strftime('%Y-%m-%d %H:%M'), u))
+        elif st == 'scheduled':
+            print('  · 예약 %s : %s 공개 예정' % (fn, d.strftime('%Y-%m-%d %H:%M')))
+    for fn, meta, body, st, d in posts:
+        if st != 'live':
             continue
         slug = fn[:-3]
         url = norm_url(meta.get('url'))
@@ -109,9 +187,6 @@ def main():
         if url:
             taken[url] = slug
         aliases = [slug] + [a for a in (norm_url(x) for x in (meta.get('aliases') or []) if x is not None) if a and a != url]
-        mt = re.match(r'(\d{4})-(\d{2})-(\d{2})', slug)
-        fb = datetime.datetime(int(mt.group(1)), int(mt.group(2)), int(mt.group(3))) if mt else datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(POSTS, fn)))
-        d = to_date(meta.get('date'), fb)
         if str(meta.get('format') or '').lower() == 'html':
             body_html = body.strip()          # 글쓰기 화면(admin.html)에서 쓴 글은 HTML 그대로
         else:
@@ -156,7 +231,7 @@ def main():
     nxt = (max(nums) if nums else 0) + 1
     for it in items:
         if not it['slug']:
-            while str(nxt) in taken or str(nxt) in reserved:
+            while str(nxt) in taken or str(nxt) in reserved or str(nxt) in held:
                 nxt += 1
             it['slug'] = str(nxt)
             taken[it['slug']] = it['file']
@@ -312,5 +387,36 @@ NOT_FOUND = """<!doctype html>
 """
 
 
+# ════════ 예약 발행 확인 (GitHub Actions 예약 실행) ════════
+def due():
+    """지금 공개돼야 할 글 ≠ posts.json 에 있는 글 → 다시 배포할 차례"""
+    want = set(fn[:-3] for fn, meta, body, st, d in scan() if st == 'live')
+    try:
+        have = set(p.get('file') or p.get('slug') for p in json.load(open(OUT, encoding='utf-8')))
+    except Exception:
+        have = set()
+    go = want != have
+    for f in sorted(want - have):
+        print('  + 공개할 차례 : %s' % f, file=sys.stderr)
+    for f in sorted(have - want):
+        print('  - 내릴 차례 : %s' % f, file=sys.stderr)
+    print('due=%s' % ('true' if go else 'false'))
+
+
+def strip():
+    """배포 직전 : 아직 공개 전인 글 원본(.md)은 사이트에 올리지 않기"""
+    n = 0
+    for fn, meta, body, st, d in scan():
+        if st != 'live':
+            os.remove(os.path.join(POSTS, fn))
+            n += 1
+    print('배포에서 뺀 글 원본 (임시저장 · 예약) : %d개' % n)
+
+
 if __name__ == '__main__':
-    main()
+    if '--due' in sys.argv:
+        due()
+    elif '--strip' in sys.argv:
+        strip()
+    else:
+        main()

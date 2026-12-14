@@ -77,7 +77,7 @@
 
   /* ════════ 화면 전환 ════════ */
   function show(v){
-    ['vLock', 'vLogin', 'vList', 'vEdit', 'vPrompt', 'vSeason', 'vBgm', 'vLinks'].forEach(function(id){ $('#' + id).hidden = id !== v; });
+    ['vLock', 'vLogin', 'vHome', 'vList', 'vEdit', 'vPrompt', 'vSeason', 'vBgm', 'vLinks'].forEach(function(id){ $('#' + id).hidden = id !== v; });
     var guest = v === 'vLogin' || v === 'vLock';
     $('#adNav').hidden = guest; $('#adLogout').hidden = guest; $('#adSite').hidden = guest;
     D.body.setAttribute('data-view', v);
@@ -88,8 +88,9 @@
       if (location.hash === '#setup'){ show('vLogin'); fillLogin(); } else show('vLock');
       return;
     }
-    var h = location.hash || '#list';
-    if (h === '#prompts'){ show('vPrompt'); lastHash = h; if (window.SY_PROMPT) window.SY_PROMPT.enter(); }
+    var h = location.hash || '#home';
+    if (h === '#home'){ show('vHome'); lastHash = h; if (window.SY_DASH) window.SY_DASH.enter(); }
+    else if (h === '#prompts'){ show('vPrompt'); lastHash = h; if (window.SY_PROMPT) window.SY_PROMPT.enter(); }
     else if (h === '#season'){ show('vSeason'); lastHash = h; if (window.SY_SEASON_ADMIN) window.SY_SEASON_ADMIN.enter(); }
     else if (h === '#bgm'){ show('vBgm'); lastHash = h; if (window.SY_BGM_ADMIN) window.SY_BGM_ADMIN.enter(); }
     else if (h === '#links'){ show('vLinks'); lastHash = h; if (window.SY_LINKS_ADMIN) window.SY_LINKS_ADMIN.enter(); }
@@ -122,7 +123,7 @@
     CFG = c; this.disabled = true; var b = this;
     gh(R()).then(function(r){
       if (r.permissions && !r.permissions.push){ throw { message: '이 토큰은 저장(쓰기) 권한이 없어요. Contents 를 Read and write 로 만들어 주세요.' }; }
-      localStorage.setItem(KEY, JSON.stringify(CFG)); toast('연결됐어요!'); location.hash = '#list'; route();
+      localStorage.setItem(KEY, JSON.stringify(CFG)); toast('연결됐어요!'); location.hash = '#home'; route();
     }).catch(function(e){
       CFG = {}; err.textContent = e.status === 401 ? '토큰이 맞지 않아요. 다시 복사해 주세요.' : e.status === 404 ? '저장소를 못 찾았어요. 아이디 · 저장소 이름 · 토큰의 저장소 선택을 확인해 주세요.' : (e.message || '연결 실패');
     }).then(function(){ b.disabled = false; });
@@ -141,6 +142,34 @@
     if (v instanceof Date && !isNaN(v)) return v.getUTCFullYear() + '-' + pad(v.getUTCMonth() + 1) + '-' + pad(v.getUTCDate()) + ' ' + pad(v.getUTCHours()) + ':' + pad(v.getUTCMinutes());
     return String(v || '').replace('T', ' ').slice(0, 16);
   }
+  /* ── 예약 발행 : 글 날짜(한국 시간)가 지금보다 뒤면 그 시각까지 사이트에 안 보임 ── */
+  function kstNow(){ var d = new Date(Date.now() + 9 * 3600e3); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+  function isSched(meta){ return !!meta && !meta.draft && !!meta.date && dateStr(meta.date) > kstNow(); }
+  function whenText(v){
+    var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/); if (!m) return String(v || '');
+    var wd = '일월화수목금토'.charAt(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay());
+    return (+m[2]) + '월 ' + (+m[3]) + '일 (' + wd + ') ' + (m[4] ? m[4] + ':' + m[5] : '00:00');
+  }
+  function shortWhen(v){ var m = String(v || '').match(/^\d{4}-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/); return m ? (+m[1]) + '.' + (+m[2]) + ' ' + (m[3] || '00:00') : ''; }
+  /* posts.json 에 아직 없는 글 (임시저장 · 예약 · 방금 올린 글) 의 주소도 겹치지 않게 기억 */
+  var EXTRA = null;   /* 파일 이름 → { url, aliases } */
+  function mergeExtra(){ if (!EXTRA) return; Object.keys(EXTRA).forEach(function(f){ if (!URLS[f] && EXTRA[f].url) URLS[f] = EXTRA[f]; }); }
+  function scanUnbuilt(built){
+    /* built : posts.json 배열 → [{ slug, meta }] (아직 목록에 없는 글 파일을 직접 읽기) */
+    var have = {}; (built || []).forEach(function(p){ have[p.file || p.slug] = 1; });
+    return list('posts').then(function(fs){
+      var todo = (fs || []).filter(function(f){ return /\.md$/.test(f.name) && !have[f.name.replace(/\.md$/, '')]; }), out = [];
+      return todo.reduce(function(pr, f){
+        return pr.then(function(){
+          var slug = f.name.replace(/\.md$/, '');
+          return raw('posts/' + slug + '.md').then(function(t){ out.push({ slug: slug, meta: parseMd(t).meta }); }).catch(function(){ out.push({ slug: slug, meta: {} }); });
+        });
+      }, Promise.resolve()).then(function(){
+        EXTRA = {}; out.forEach(function(x){ EXTRA[x.slug] = { url: normUrl(x.meta.url), aliases: (x.meta.aliases || []).map(normUrl) }; }); mergeExtra();
+        return out;
+      });
+    });
+  }
   function loadSettings(){ return raw('settings.json').then(function(t){ SETTINGS = JSON.parse(t) || {}; }).catch(function(){ SETTINGS = SETTINGS || {}; }); }
   function categories(){
     var c = (SETTINGS.categories || []).map(function(x){ return x.name; });
@@ -151,7 +180,7 @@
   var URLS = {}, ROOTNAMES = null;   /* URLS : 파일 이름 → { url, aliases } (posts.json 기준) */
   var RESERVED = ['index', '404', 'admin', 'assets', 'posts', 'profiles', 'tools', 'vault', 'prompt', 'api', 'p', 'c', 'notice', 'records', 'readme', 'cname', 'settings', 'jsconfig', 'favicon', 'robots', 'sitemap', 'github'];
   function normUrl(v){ return String(v == null ? '' : v).trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, ''); }
-  function setUrls(arr){ URLS = {}; (arr || []).forEach(function(p){ var f = p.file || p.slug; URLS[f] = { url: p.file ? p.slug : '', aliases: p.aliases || [] }; }); }
+  function setUrls(arr){ URLS = {}; (arr || []).forEach(function(p){ var f = p.file || p.slug; URLS[f] = { url: p.file ? p.slug : '', aliases: p.aliases || [] }; }); mergeExtra(); }
   function loadRootNames(){ if (ROOTNAMES) return Promise.resolve(); return list('').then(function(fs){ ROOTNAMES = (fs || []).map(function(f){ return f.name.toLowerCase().replace(/\.[^.]+$/, ''); }); }).catch(function(){ ROOTNAMES = []; }); }
   function isReserved(u){ return RESERVED.indexOf(u) >= 0 || (ROOTNAMES || []).indexOf(u) >= 0; }
   function urlOwner(u, self){ for (var f in URLS){ if (f === self) continue; var x = URLS[f]; if (x.url === u || f === u || (x.aliases || []).indexOf(u) >= 0) return f; } return null; }
@@ -175,7 +204,8 @@
       return todo.reduce(function(pr, p){
         return pr.then(function(){
           return raw('posts/' + p.slug + '.md').then(function(t){
-            var x = parseMd(t).meta; p.title = x.title || '(제목 없음)'; p.date = dateStr(x.date) || p.date; p.category = x.notice ? '' : (x.category || ''); p.notice = !!x.notice; p.draft = !!x.draft; p.song = !!x.song; p.url = normUrl(x.url); p.pending = false; p.fresh = !x.draft;
+            var x = parseMd(t).meta; p.title = x.title || '(제목 없음)'; p.date = dateStr(x.date) || p.date; p.category = x.notice ? '' : (x.category || ''); p.notice = !!x.notice; p.draft = !!x.draft; p.song = !!x.song; p.url = normUrl(x.url); p.pending = false; p.sched = isSched(x); p.fresh = !x.draft && !p.sched;
+            EXTRA = EXTRA || {}; EXTRA[p.slug] = { url: p.url, aliases: (x.aliases || []).map(normUrl) }; mergeExtra();
           }).catch(function(){ p.title = p.slug; p.pending = false; });
         });
       }, Promise.resolve()).then(renderList);
@@ -199,7 +229,7 @@
       return '<li><a class="r-main" href="#edit/' + encodeURIComponent(p.slug) + '">' +
         '<span class="r-cat">' + esc(p.notice ? 'NOTICE' : (p.category || '미분류')) + '</span>' +
         '<b>' + (p.title == null ? '<em class="r-load">불러오는 중…</em>' : esc(p.title)) + '</b>' +
-        (p.url ? '<i class="r-tag url">/' + esc(p.url) + '</i>' : '') + (p.song ? '<i class="r-tag song">♪</i>' : '') + (p.draft ? '<i class="r-tag draft">임시저장</i>' : '') + (p.fresh ? '<i class="r-tag fresh">반영 중</i>' : '') +
+        (p.url ? '<i class="r-tag url">/' + esc(p.url) + '</i>' : '') + (p.song ? '<i class="r-tag song">♪</i>' : '') + (p.draft ? '<i class="r-tag draft">임시저장</i>' : '') + (p.sched ? '<i class="r-tag sched" title="' + esc(whenText(p.date)) + ' 이후 자동 공개">예약 · ' + esc(shortWhen(p.date)) + '</i>' : '') + (p.fresh ? '<i class="r-tag fresh">반영 중</i>' : '') +
         '<time>' + esc(String(p.date || '').slice(0, 10)) + '</time></a>' +
         '<span class="r-act"><a href="./?p=' + encodeURIComponent(p.url || p.slug) + '" target="_blank" rel="noopener" title="사이트에서 보기">보기</a><button type="button" data-del="' + esc(p.slug) + '">삭제</button></span></li>';
     }).join('') : '<li class="ad-empty">' + (POSTS.length ? '찾는 글이 없어요.' : '아직 글이 없어요. 오른쪽 위 ＋ 새 글!') + '</li>';
@@ -219,7 +249,12 @@
   /* ════════ 글쓰기 ════════ */
   var ED = $('#edBody'), HT = $('#edHtml'), TITLE = $('#edTitle'), CAT = $('#edCat');
   var cur = null, dirty = false, pend = {}, upN = 0, taken = null, mode = 'wys';
-  function setDirty(v){ dirty = v; var db = $('#edDraft'); if (db) db.textContent = (cur && cur.path && cur.meta && !cur.meta.draft) ? '수정 저장' : '임시저장'; $('#edState').textContent = v ? '저장 안 됨' : (cur && cur.path ? '저장됨' : ''); $('#edState').className = 'ad-state' + (v ? ' dirty' : ''); }
+  function schedPaint(){
+    var b = $('#edSched'); if (!b) return;
+    var on = !!(cur && cur.path && isSched(cur.meta));
+    b.hidden = !on; if (on){ b.textContent = '예약됨 · ' + whenText(dateStr(cur.meta.date)); b.title = '이 시각 이후 자동으로 공개됩니다 (최대 30분가량 늦을 수 있음)'; }
+  }
+  function setDirty(v){ schedPaint(); dirty = v; var db = $('#edDraft'); if (db) db.textContent = (cur && cur.path && cur.meta && !cur.meta.draft) ? '수정 저장' : '임시저장'; $('#edState').textContent = v ? '저장 안 됨' : (cur && cur.path ? '저장됨' : ''); $('#edState').className = 'ad-state' + (v ? ' dirty' : ''); }
   function nowStamp(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()); }
   function nowDate(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function autoGrow(){ TITLE.style.height = 'auto'; TITLE.style.height = TITLE.scrollHeight + 'px'; }
@@ -253,7 +288,7 @@
     cur = { slug: slug, path: slug ? 'posts/' + slug + '.md' : null, meta: {} };
     ED.innerHTML = '<p><br></p>'; TITLE.value = ''; autoGrow(); musicFrom({}); $('#edState').textContent = slug ? '불러오는 중…' : '';
     var cats = function(){ CAT.innerHTML = '<option value="">카테고리</option>' + categories().map(function(c){ return '<option>' + esc(c) + '</option>'; }).join(''); };
-    var ready = Promise.all([(SETTINGS.categories ? Promise.resolve() : loadSettings()), loadRootNames(), raw('posts/posts.json').then(JSON.parse).then(setUrls).catch(function(){})]).then(cats);
+    var ready = Promise.all([(SETTINGS.categories ? Promise.resolve() : loadSettings()), loadRootNames(), raw('posts/posts.json').then(JSON.parse).then(function(a){ setUrls(a); return EXTRA ? null : scanUnbuilt(a).catch(function(){}); }).catch(function(){})]).then(cats);
     if (!slug){
       ready.then(function(){
         var bk = backup.get('new');
@@ -577,8 +612,16 @@
     $('#dwNotice').checked = !!m.notice; $('#dwSum').value = m.summary || ''; $('#dwSub').value = m.sub || '';
     $('#dwStatus').value = m.status ? String(m.status).toUpperCase() : ''; $('#dwPrice').value = m.price != null ? m.price : ''; }
     if (thumbSel === null || thumbSel === undefined) thumbSel = m.thumbnail || '';
-    dwInit = true; paintThumbs(); $('#dw').hidden = false;
+    dwInit = true; paintThumbs(); schedHint(); $('#dw').hidden = false;
   }
+  function schedHint(){
+    var v = ($('#dwDate').value || '').replace('T', ' ').slice(0, 16), fut = !!v && v > kstNow(), el = $('#dwSched');
+    el.hidden = !fut;
+    if (fut) $('#dwSchedT').textContent = whenText(v) + ' 이후 자동 공개 · GitHub 예약 실행 특성상 몇 분~수십 분 늦을 수 있음';
+    $('#dwGo').textContent = fut ? '예약하기' : '발행하기';
+  }
+  $('#dwDate').addEventListener('input', function(){ schedHint(); touch(); });
+  $('#dwNow').addEventListener('click', function(){ $('#dwDate').value = nowDate().replace(' ', 'T'); schedHint(); touch(); });
   function urlHint(){
     var el = $('#dwUrl'), u = normUrl(el.value), msg = $('#dwUrlMsg'), err = urlCheck(u, cur && cur.slug);
     el.placeholder = (cur && cur.meta && cur.meta.url) ? '' : '비우면 ' + nextNum() + ' (자동 번호)';
@@ -710,7 +753,8 @@
       backup.del('new'); backup.del(cur.slug);
       if (wasNew){ history.replaceState(null, '', '#edit/' + encodeURIComponent(cur.slug)); lastHash = location.hash; }
       setDirty(false); $('#dw').hidden = true;
-      toast(asDraft ? '임시저장했어요. (홈엔 안 보여요)' : '저장했어요! 1~2분 뒤 ' + location.host + '/' + meta.url + ' 에 반영돼요.');
+      schedPaint();
+      toast(asDraft ? '임시저장했어요. (홈엔 안 보여요)' : isSched(meta) ? '예약했습니다. ' + whenText(dateStr(meta.date)) + ' 이후 ' + location.host + '/' + meta.url + ' 로 자동 공개됩니다.' : '저장했어요! 1~2분 뒤 ' + location.host + '/' + meta.url + ' 에 반영돼요.');
     }).catch(function(e){
       $('#edState').textContent = '저장 실패'; $('#edState').className = 'ad-state dirty';
       toast('저장 실패: ' + (e.message || e) + (e.status === 401 ? ' · 토큰을 다시 연결해 주세요.' : e.status === 413 || e.status === 422 ? ' · 파일이 너무 클 수 있어요.' : ''), true);
@@ -721,7 +765,8 @@
   $('#adNav').addEventListener('click', function(e){ var a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash){ e.preventDefault(); route(); } });
 
   /* 프롬프트 관리 (assets/admin/prompt-admin.js) 가 같이 쓰는 도구 */
-  window.SY_ADMIN = { gh: gh, raw: raw, rawBin: rawBin, commit: commit, toast: toast, modal: modal, esc: esc };
+  window.SY_ADMIN = { gh: gh, raw: raw, rawBin: rawBin, commit: commit, toast: toast, modal: modal, esc: esc,
+    list: list, parseMd: parseMd, dateStr: dateStr, kstNow: kstNow, isSched: isSched, whenText: whenText, scanUnbuilt: scanUnbuilt, cfg: function(){ return CFG; } };
 
   route();
 })();
