@@ -76,11 +76,49 @@
   }
 
   /* ════════ 화면 전환 ════════ */
+  function sideOpen(on){
+    D.body.classList.toggle('side-open', on);
+    var sc = $('#adScrim'), mb = $('#adMenu');
+    if (sc) sc.hidden = !on;
+    if (mb) mb.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
   function show(v){
     ['vLock', 'vLogin', 'vHome', 'vList', 'vEdit', 'vPrompt', 'vSeason', 'vBgm', 'vLinks'].forEach(function(id){ $('#' + id).hidden = id !== v; });
     var guest = v === 'vLogin' || v === 'vLock';
     $('#adNav').hidden = guest; $('#adLogout').hidden = guest; $('#adSite').hidden = guest;
+    $('#adSide').hidden = guest; $('#adMtop').hidden = guest; sideOpen(false);
     D.body.setAttribute('data-view', v);
+  }
+  /* 사이드바 '시즌 테마' 아이콘 : 지금 켜진 시즌에 맞춰 바뀜 (season-config.js 기준) */
+  var seasonAt = 0, SICON = {
+    snow: '<path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5 4.9 17.5"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+    flower: '<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C10 6 10.6 3.5 12 3.5s2 2.5 0 6.3M14.2 12c3.8-2 6.3-1.4 6.3 0s-2.5 2-6.3 0M12 14.2c2 3.8 1.4 6.3 0 6.3s-2-2.5 0-6.3M9.8 12C6 14 3.5 13.4 3.5 12s2.5-2 6.3 0"/>',
+    leaf: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19 13 11"/>',
+    pumpkin: '<path d="M12 7c-5 0-8 3-8 7s3 6.5 8 6.5 8-2.5 8-6.5-3-7-8-7z"/><path d="M12 7c-2 2-2 11.5 0 13.5M12 7c2 2 2 11.5 0 13.5M12 7V4.5l2-1"/>',
+    none: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'
+  };
+  function seasonKind(sz){
+    var k = String(sz && (sz.id + ' ' + (sz.name || '')) || '').toLowerCase();
+    if (!sz) return 'none';
+    if (/summer|여름/.test(k)) return 'sun';
+    if (/spring|봄|벚꽃|cherry/.test(k)) return 'flower';
+    if (/halloween|할로윈|핼러윈/.test(k)) return 'pumpkin';
+    if (/autumn|fall|가을/.test(k)) return 'leaf';
+    return 'snow';
+  }
+  function seasonIcon(){
+    seasonAt = Date.now();
+    raw('assets/js/season-config.js').then(function(t){
+      var c = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)), list = Array.isArray(c.seasons) ? c.seasons : [], mode = c.mode || 'auto';
+      var n = kstNow(), now = +n.slice(5, 7) * 100 + +n.slice(8, 10), on = null;
+      function md(v){ var m = String(v || '').match(/^(\d{1,2})-(\d{1,2})$/); return m ? +m[1] * 100 + +m[2] : -1; }
+      if (mode === 'auto') on = list.filter(function(x){ var a = md(x.from), b = md(x.to); if (x.on === false || a < 0 || b < 0) return false; return a <= b ? (now >= a && now <= b) : (now >= a || now <= b); })[0] || null;
+      else if (mode !== 'off') on = list.filter(function(x){ return x.id === mode; })[0] || null;
+      var a = $('#adNav a[data-nav="season"]'); if (!a) return;
+      a.querySelector('svg').innerHTML = SICON[seasonKind(on)];
+      a.title = on ? '시즌 테마 · 지금 ' + (on.name || on.id) : '시즌 테마 · 켜진 시즌 없음';
+    }).catch(function(){});
   }
   function route(){
     if (!CFG.token){
@@ -89,6 +127,7 @@
       return;
     }
     var h = location.hash || '#home';
+    if (h === '#home' || h === '#season' || !seasonAt) seasonIcon();
     if (h === '#home'){ show('vHome'); lastHash = h; if (window.SY_DASH) window.SY_DASH.enter(); }
     else if (h === '#prompts'){ show('vPrompt'); lastHash = h; if (window.SY_PROMPT) window.SY_PROMPT.enter(); }
     else if (h === '#season'){ show('vSeason'); lastHash = h; if (window.SY_SEASON_ADMIN) window.SY_SEASON_ADMIN.enter(); }
@@ -761,8 +800,23 @@
     }).then(function(){ busy = false; $$('#edDraft, #edPub, #dwGo').forEach(function(b){ b.disabled = false; }); });
   }
 
-  /* 상단 메뉴 */
-  $('#adNav').addEventListener('click', function(e){ var a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash){ e.preventDefault(); route(); } });
+  /* 사이드바 메뉴 */
+  $('#adSide').addEventListener('click', function(e){
+    var a = e.target.closest('a'); if (!a) return;
+    sideOpen(false);
+    if (a.getAttribute('href') === location.hash){ e.preventDefault(); route(); }
+  });
+  /* 사이드바 접기 (이 브라우저에 기억) */
+  function sideMini(on){ D.body.classList.toggle('side-mini', on); $('#adFold').setAttribute('aria-label', on ? '사이드바 펼치기' : '사이드바 접기'); $('#adFold').title = on ? '사이드바 펼치기' : '사이드바 접기'; }
+  try { sideMini(localStorage.getItem('sy-admin-mini') === '1'); } catch (e) {}
+  $('#adFold').addEventListener('click', function(){
+    var on = !D.body.classList.contains('side-mini'); sideMini(on);
+    try { localStorage.setItem('sy-admin-mini', on ? '1' : '0'); } catch (e) {}
+  });
+  /* 휴대폰 : 메뉴 버튼으로 서랍 열기 */
+  $('#adMenu').addEventListener('click', function(){ sideOpen(!D.body.classList.contains('side-open')); });
+  $('#adScrim').addEventListener('click', function(){ sideOpen(false); });
+  D.addEventListener('keydown', function(e){ if (e.key === 'Escape' && D.body.classList.contains('side-open')) sideOpen(false); });
 
   /* 프롬프트 관리 (assets/admin/prompt-admin.js) 가 같이 쓰는 도구 */
   window.SY_ADMIN = { gh: gh, raw: raw, rawBin: rawBin, commit: commit, toast: toast, modal: modal, esc: esc,

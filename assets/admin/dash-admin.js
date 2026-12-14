@@ -28,8 +28,12 @@
   function frame(){
     var c = A().cfg() || {}, act = c.owner && c.repo ? 'https://github.com/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) + '/actions' : '';
     root.innerHTML =
-      '<div class="pm-head"><h1>대시보드 <em>' + esc(A().whenText(A().kstNow()).replace(/ \d{2}:\d{2}$/, '')) + '</em></h1>' +
+      '<div class="pm-head"><div><p class="db-head-tag"><span><i class="ad-live"></i>OPEN 24H</span>' + esc(today()) + ' · RECEPTION</p>' +
+        '<h1>대시보드</h1><p>오늘의 의무실 현황입니다.</p></div>' +
         '<div class="pm-tools"><button type="button" class="ad-btn" data-a="reload">새로고침</button></div></div>' +
+      '<section class="db-vitals" aria-label="오늘 현황">' +
+        '<div class="db-vt now" id="vtToday"></div><div class="db-vt" id="vtYest"></div><div class="db-vt" id="vtTotal"></div><div class="db-vt" id="vtSched"></div>' +
+      '</section>' +
       '<nav class="db-quick">' +
         '<a class="ad-btn pri" href="#new">＋ 새 글</a>' +
         '<a class="ad-btn" href="#list">글 목록</a>' +
@@ -40,17 +44,31 @@
         '<a class="ad-btn" href="./" target="_blank" rel="noopener">사이트 보기 ↗</a>' +
         (act ? '<a class="ad-btn" href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') +
       '</nav>' +
-      '<section class="pm-box db-visit" id="dbVisit"><h2>방문자 <small>한국 시간 기준 · 같은 사람은 하루 1번</small></h2><p class="db-load">불러오는 중…</p></section>' +
+      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준 · 같은 사람은 하루 1번</small></h2><p class="db-load">불러오는 중…</p></section>' +
       '<div class="db-2">' +
-        '<section class="pm-box" id="dbSched"><h2>예약 글</h2><p class="db-load">불러오는 중…</p></section>' +
-        '<section class="pm-box" id="dbRecent"><h2>최근 글</h2><p class="db-load">불러오는 중…</p></section>' +
+        '<section class="pm-box" id="dbSched"><h2>' + tg('dbSched') + '예약 글</h2><p class="db-load">불러오는 중…</p></section>' +
+        '<section class="pm-box" id="dbRecent"><h2>' + tg('dbRecent') + '최근 글</h2><p class="db-load">불러오는 중…</p></section>' +
       '</div>' +
       '<div class="db-2">' +
-        '<section class="pm-box" id="dbSeason"><h2>시즌 테마</h2><p class="db-load">불러오는 중…</p></section>' +
-        '<section class="pm-box" id="dbLinks"><h2>배너 상태</h2><p class="db-load">불러오는 중…</p></section>' +
+        '<section class="pm-box" id="dbSeason"><h2>' + tg('dbSeason') + '시즌 테마</h2><p class="db-load">불러오는 중…</p></section>' +
+        '<section class="pm-box" id="dbLinks"><h2>' + tg('dbLinks') + '배너 상태</h2><p class="db-load">불러오는 중…</p></section>' +
       '</div>';
+    vitalsVisit('–', '–', '–', '불러오는 중'); vital('vtSched', '–', '불러오는 중');
   }
-  function put(id, h2, body){ var el = $('#' + id, root); if (el) el.innerHTML = '<h2>' + h2 + '</h2>' + body; }
+  /* 칸 이름 앞 하늘 태그 */
+  var TG = { dbVisit: 'VISIT', dbSched: 'SCHEDULED', dbRecent: 'CHART', dbSeason: 'WARD', dbLinks: 'BANNER' };
+  function tg(id){ return TG[id] ? '<span class="tg">' + TG[id] + '</span>' : ''; }
+  function today(){ var m = A().kstNow().match(/^\d{4}-(\d{2})-(\d{2})/), y = A().kstNow().slice(0, 4); if (!m) return '';
+    return m[1] + '.' + m[2] + ' ' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(Date.UTC(+y, +m[1] - 1, +m[2])).getUTCDay()]; }
+  function put(id, h2, body){ var el = $('#' + id, root); if (el) el.innerHTML = '<h2>' + tg(id) + h2 + '</h2>' + body; }
+  /* ── 맨 위 숫자 카드 ── */
+  var ECG = '<svg viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 18h52l6-10 7 20 7-26 6 16h44l6-8 6 12 6-4h60"/></svg>';
+  var VT = { vtToday: ['TODAY', '<span>VISIT</span>'], vtYest: ['YESTERDAY', ''], vtTotal: ['TOTAL', ''], vtSched: ['SCHEDULED', ''] };
+  function vital(id, val, sub){
+    var el = $('#' + id, root); if (!el) return;
+    el.innerHTML = '<small>' + VT[id][0] + VT[id][1] + '</small><b>' + val + '</b>' + (id === 'vtToday' ? ECG : '<span class="vt-sub">' + sub + '</span>');
+  }
+  function vitalsVisit(t, y, all, sub){ vital('vtToday', t, sub); vital('vtYest', y, sub || '어제 방문'); vital('vtTotal', all, sub || '전체 방문'); }
   function fail(id, h2, e){ put(id, h2, '<p class="db-empty">불러오지 못했습니다 (' + esc(e && e.message || e) + ')</p>'); }
 
   /* ════════ 방문자 ════════ */
@@ -63,12 +81,8 @@
       return fetch(S.visit.api + '/stats', { cache: 'no-store', credentials: 'omit' }).then(function(r){ if (!r.ok) throw { message: 'Worker 응답 ' + r.status }; return r.json(); }).then(function(j){
         if (seq !== S.seq) return;
         var days = j.days || [], mx = Math.max.apply(null, [1].concat(days.map(function(d){ return +d.n || 0; })));
+        vitalsVisit(num(j.today), num(j.yesterday), num(j.total), '');
         put('dbVisit', VH,
-          '<div class="db-nums">' +
-            '<div><small>오늘</small><b>' + num(j.today) + '</b></div>' +
-            '<div><small>어제</small><b>' + num(j.yesterday) + '</b></div>' +
-            '<div><small>전체</small><b>' + num(j.total) + '</b></div>' +
-          '</div>' +
           (days.length ? '<div class="db-bars" aria-label="최근 14일 방문자">' + days.map(function(d, i){
             var n = +d.n || 0, h = Math.max(n ? 6 : 2, Math.round(n / mx * 100));
             return '<i' + (i === days.length - 1 ? ' class="now"' : '') + ' title="' + esc(d.day.slice(5).replace('-', '.') + ' · ' + num(n) + '명') + '"><span style="height:' + h + '%"></span><em>' + (+d.day.slice(8)) + '</em></i>';
@@ -76,15 +90,17 @@
           '<p class="db-note">내 브라우저(관리 화면이 연결된 브라우저)의 방문은 세지 않습니다 · <button type="button" data-a="vedit">Worker 주소 바꾸기</button></p>');
       }).catch(function(e){
         if (seq !== S.seq) return;
+        vitalsVisit('–', '–', '–', '불러오지 못함');
         put('dbVisit', VH, '<p class="db-empty">Worker 에서 숫자를 받지 못했습니다 (' + esc(e && e.message || e) + ')<br>주소 · D1 바인딩을 확인합니다.</p>' + apiForm(S.visit.api));
       });
-    }).catch(function(e){ if (seq === S.seq) fail('dbVisit', VH, e); });
+    }).catch(function(e){ if (seq === S.seq){ vitalsVisit('–', '–', '–', '불러오지 못함'); fail('dbVisit', VH, e); } });
   }
   function apiForm(v){
     return '<div class="db-api"><label class="ad-f"><span>Worker 주소</span><input id="dbApi" value="' + esc(v || '') + '" placeholder="https://syringe-visit.내아이디.workers.dev" inputmode="url" autocapitalize="off" spellcheck="false"></label>' +
       '<button type="button" class="ad-btn pri" data-a="vsave">저장</button>' + (v ? '<button type="button" class="ad-btn" data-a="vtest">연결 확인</button>' : '') + '</div>';
   }
   function visitSetup(){
+    vitalsVisit('–', '–', '–', 'Worker 연결 전');
     put('dbVisit', '방문자 <small>아직 설정 전</small>',
       '<p class="db-empty left">방문자 수는 Cloudflare Worker 가 셉니다. 아래 순서대로 Worker 를 만든 뒤 주소를 저장하면 사이트가 하루 한 번씩 방문을 알립니다.</p>' +
       '<ol class="ad-steps db-steps">' +
@@ -126,6 +142,7 @@
         if (seq !== S.seq) return;
         var sched = extra.filter(function(x){ return A().isSched(x.meta); }).map(function(x){ return { slug: x.slug, title: x.meta.title || '(제목 없음)', date: A().dateStr(x.meta.date) }; })
           .sort(function(a, b){ return a.date.localeCompare(b.date); });
+        vital('vtSched', sched.length + '<small>건</small>', sched.length ? '다음 발행 ' + esc(sched[0].date.slice(5, 16).replace('-', '.')) : '예약 없음');
         var drafts = extra.filter(function(x){ return x.meta.draft; }).length;
         var waiting = extra.filter(function(x){ return !x.meta.draft && !A().isSched(x.meta); }).length;
         put('dbSched', '예약 글 <small>' + (sched.length ? sched.length + '개 · ' : '') + '임시저장 ' + drafts + '개' + (waiting ? ' · 반영 중 ' + waiting + '개' : '') + '</small>',
@@ -134,7 +151,7 @@
           }).join('') + '</ul><p class="db-note">공개 시각이 지나면 30분 간격 확인 때 자동 배포 · GitHub 사정에 따라 몇 분~수십 분 늦을 수 있음</p>'
           : '<p class="db-empty">예약된 글 없음<br><small>글쓰기 → 완료 → 날짜를 지금보다 뒤로 정하면 예약 발행</small></p>');
       });
-    }).catch(function(e){ if (seq === S.seq){ fail('dbSched', '예약 글', e); fail('dbRecent', '최근 글', e); } });
+    }).catch(function(e){ if (seq === S.seq){ vital('vtSched', '–', '불러오지 못함'); fail('dbSched', '예약 글', e); fail('dbRecent', '최근 글', e); } });
   }
 
   /* ════════ 시즌 ════════ */
