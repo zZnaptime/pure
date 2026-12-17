@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 7,
+  "v": 8,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -42,6 +42,12 @@ window.SY_LINKS = {
       "img": "https://club.purewith.me/banner/blueshu.gif"
     },
     {
+      "title": "늑골 안의 푸른 심장",
+      "desc": "JUST I CEE YOUR HEART",
+      "href": "https://justiceloves.me",
+      "img": "https://club.purewith.me/banner/justice.gif"
+    },
+    {
       "title": "Utopia",
       "desc": "가이드는 이미 배정됐어. 너랑 나.",
       "href": "https://my-eden.tistory.com/",
@@ -75,7 +81,8 @@ window.SY_LINKS = {
       "title": "e4e5",
       "desc": "check e4 e5 f4 exf4 ?!",
       "href": "https://e4e5.uk",
-      "img": "https://e4e5.uk/bn.png"
+      "img": "https://e4e5.uk/bn.png",
+      "hidden": true
     },
     {
       "title": "haxxzip",
@@ -87,7 +94,8 @@ window.SY_LINKS = {
       "title": "sequence error",
       "desc": "code-no.9",
       "href": "https://지젤.love/",
-      "img": "https://club.purewith.me/banner/ginabanner.gif"
+      "img": "https://club.purewith.me/banner/ginabanner.gif",
+      "hidden": true
     },
     {
       "title": "DEAD CENTER",
@@ -100,6 +108,18 @@ window.SY_LINKS = {
       "desc": "永遠以外の何かを愛するくらいなら、\n世界ごと捨ててやるよ。",
       "href": "https://미오.com/",
       "img": "https://xn--hg3b29p.com/banner.gif"
+    },
+    {
+      "title": "TEAM FALCON",
+      "desc": "ON PIT WALL",
+      "href": "https://제로.love/",
+      "img": "https://club.purewith.me/banner/0813.png"
+    },
+    {
+      "title": "恋情不覚",
+      "desc": "Distance Error",
+      "href": "https://www.hanya.love/",
+      "img": "https://club.purewith.me/banner/hanya.webp"
     }
   ]
 };
