@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 10,
+  "v": 11,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -51,7 +51,8 @@ window.SY_LINKS = {
       "title": "Utopia",
       "desc": "가이드는 이미 배정됐어. 너랑 나.",
       "href": "https://my-eden.tistory.com/",
-      "img": "https://img1.daumcdn.net/thumb/R1280x0/?scode=mtistory2&fname=https%3A%2F%2Fblog.kakaocdn.net%2Fdna%2FkZQNE%2FdJMcajvGkbt%2FAAAAAAAAAAAAAAAAAAAAAPuLIgAVQJWifu4PRUv2Pc32Z72A3lxU5LOFzUtWrgEq%2Fimg.png%3Fcredential%3DyqXZFxpELC7KVnFOS48ylbz2pIh7yKj8%26expires%3D1782831599%26allow_ip%3D%26allow_referer%3D%26signature%3DbL6sIs6NVSaqN38uJOOpbRgyygE%253D"
+      "img": "https://img1.daumcdn.net/thumb/R1280x0/?scode=mtistory2&fname=https%3A%2F%2Fblog.kakaocdn.net%2Fdna%2FkZQNE%2FdJMcajvGkbt%2FAAAAAAAAAAAAAAAAAAAAAPuLIgAVQJWifu4PRUv2Pc32Z72A3lxU5LOFzUtWrgEq%2Fimg.png%3Fcredential%3DyqXZFxpELC7KVnFOS48ylbz2pIh7yKj8%26expires%3D1782831599%26allow_ip%3D%26allow_referer%3D%26signature%3DbL6sIs6NVSaqN38uJOOpbRgyygE%253D",
+      "hidden": true
     },
     {
       "title": "Pl(uto)²pia",
