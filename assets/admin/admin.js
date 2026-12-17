@@ -359,6 +359,7 @@
   }
   function prepBody(){
     $$('a.pb-attach', ED).forEach(function(a){ a.setAttribute('contenteditable', 'false'); });
+    $$('.sy-cbox', ED).forEach(function(b){ b.setAttribute('contenteditable', 'false'); });
     $$('img', ED).forEach(function(im){ im.setAttribute('draggable', 'false'); });
   }
 
@@ -493,6 +494,7 @@
     var a = (e.target.closest('button') || {}).getAttribute && e.target.closest('button').getAttribute('data-act'); closePops();
     if (a === 'fold') askFold();
     else if (a === 'htmlblock') askHtml();
+    else if (a === 'copybox') askCopy();
     else if (a === 'clear') exec('removeFormat');
   });
 
@@ -535,6 +537,26 @@
       var h = $('#mdHtml').value.trim(); if (h) insertBlocks('<div class="html-block">' + h + '</div>');
     });
   }
+
+  /* 복사 박스 : 글에서는 제목 + 내용 + COPY 버튼으로 보여요 (모양은 post-extras.js)
+     에디터에서는 박스를 더블클릭하면 다시 고칠 수 있어요 */
+  function attr(t){ return esc(t).replace(/"/g, '&quot;'); }
+  function askCopy(box){
+    modal(box ? '복사 박스 고치기' : '복사 박스',
+      '<label class="ad-f"><span>제목 <small>· 비우면 제목줄 없음 · 복사 안 됨</small></span><input id="mdCbT" placeholder="예) OOC · 진료 규칙"></label>' +
+      '<label class="ad-f"><span>내용 <small>· ## 줄은 복사 안 됨 · ==강조== · ==#색:글자== · {{user}} {{char}}</small></span><textarea id="mdCbX" rows="10" spellcheck="false"></textarea></label>',
+      function(){
+        var t = ($('#mdCbT').value || '').trim(), x = ($('#mdCbX').value || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
+        if (!x) return;
+        var h = '<div class="sy-cbox"' + (t ? ' data-title="' + attr(t) + '"' : '') + ' contenteditable="false"><pre>' + esc(x) + '</pre></div>';
+        if (box && ED.contains(box)){ var tmp = D.createElement('div'); tmp.innerHTML = h; box.replaceWith(tmp.firstChild); prepBody(); touch(); }
+        else insertBlocks(h);
+      });
+    if (box){ $('#mdCbT').value = box.getAttribute('data-title') || ''; var pr = box.querySelector('pre'); $('#mdCbX').value = pr ? pr.textContent : box.textContent; }
+  }
+  ED.addEventListener('dblclick', function(e){
+    var b = e.target.closest && e.target.closest('.sy-cbox'); if (!b || !ED.contains(b)) return; e.preventDefault(); askCopy(b);
+  });
 
   /* ── 붙여넣기 · 끌어다 놓기 ── */
   ED.addEventListener('paste', function(e){

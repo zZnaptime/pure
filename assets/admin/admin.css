@@ -131,6 +131,10 @@ body[data-view="vEdit"]{padding-bottom:var(--footH)}
 .ad-body summary{font-weight:800;cursor:pointer;color:var(--blue2)}
 .ad-body .html-block{margin:1em 0;padding:10px;border-radius:10px;border:1px dashed var(--blue);background:#FAFDFF;overflow:auto}
 .ad-body .html-block::before{content:"HTML";display:block;font-weight:800;font-size:9.5px;letter-spacing:.14em;color:var(--blue2);margin-bottom:6px}
+.ad-body .sy-cbox{margin:1em 0;padding:12px 14px;border-radius:12px;border:1px solid #E4E6EA;border-bottom:3px solid #2FA4DE;background:#FAFBFC;cursor:default}
+.ad-body .sy-cbox::before{content:"복사 박스 · 더블클릭해서 고치기";display:block;font-weight:800;font-size:9.5px;letter-spacing:.14em;color:var(--blue2);margin-bottom:6px}
+.ad-body .sy-cbox[data-title]::before{content:"복사 박스 · " attr(data-title)}
+.ad-body .sy-cbox pre{margin:0;padding:0;border:0;background:none;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.7;color:var(--ink)}
 /* 첨부 파일 카드 (사이트에서도 같은 모양) */
 .ad-body p.pb-filewrap{margin:1em auto;max-width:440px}
 .ad-body a.pb-attach{display:flex;align-items:center;gap:14px;max-width:440px;margin:0 auto;padding:16px 20px;border:1px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;text-align:left;cursor:default;user-select:none}
