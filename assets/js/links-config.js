@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 9,
+  "v": 10,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -12,9 +12,9 @@ window.SY_LINKS = {
   },
   "list": [
     {
-      "title": "이동하닷컴",
-      "desc": "지구인 인증",
-      "href": "https://이동하.닷컴/",
+      "title": "CXC Studio",
+      "desc": "code_x_candy",
+      "href": "https://코드.love/",
       "img": "https://club.purewith.me/banner/codecloud.gif"
     },
     {
@@ -110,16 +110,28 @@ window.SY_LINKS = {
       "img": "https://xn--hg3b29p.com/banner.gif"
     },
     {
-      "title": "TEAM FALCON",
-      "desc": "ON PIT WALL",
-      "href": "https://제로.love/",
-      "img": "https://club.purewith.me/banner/0813.png"
-    },
-    {
       "title": "恋情不覚",
       "desc": "Distance Error",
       "href": "https://www.hanya.love/",
       "img": "https://club.purewith.me/banner/hanya.webp"
+    },
+    {
+      "title": "RAVEN9",
+      "desc": "You want P1? I’ll get you P1.",
+      "href": "https://나인.love/",
+      "img": "https://club.purewith.me/banner/9-44.gif"
+    },
+    {
+      "title": "LIBERTY NO.20",
+      "desc": "BITE CHERRY",
+      "href": "https://데몬.love/",
+      "img": "https://club.purewith.me/banner/d-cherry.gif"
+    },
+    {
+      "title": "TEAM FALCON",
+      "desc": "ON PIT WALL",
+      "href": "https://제로.love/",
+      "img": "https://club.purewith.me/banner/0813.png"
     }
   ]
 };
