@@ -541,18 +541,66 @@
   /* 복사 박스 : 글에서는 제목 + 내용 + COPY 버튼으로 보여요 (모양은 post-extras.js)
      에디터에서는 박스를 더블클릭하면 다시 고칠 수 있어요 */
   function attr(t){ return esc(t).replace(/"/g, '&quot;'); }
+  var CBX_PH = '내용 입력 ...\n\n## [ 복사X 내용 ]\n추가 내용 입력 ...';
   function askCopy(box){
-    modal(box ? '복사 박스 고치기' : '복사 박스',
-      '<label class="ad-f"><span>제목 <small>· 비우면 제목줄 없음 · 복사 안 됨</small></span><input id="mdCbT" placeholder="예) OOC · 진료 규칙"></label>' +
-      '<label class="ad-f"><span>내용 <small>· ## 줄은 복사 안 됨 · ==강조== · ==#색:글자== · {{user}} {{char}}</small></span><textarea id="mdCbX" rows="10" spellcheck="false"></textarea></label>',
-      function(){
-        var t = ($('#mdCbT').value || '').trim(), x = ($('#mdCbX').value || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
-        if (!x) return;
-        var h = '<div class="sy-cbox"' + (t ? ' data-title="' + attr(t) + '"' : '') + ' contenteditable="false"><pre>' + esc(x) + '</pre></div>';
-        if (box && ED.contains(box)){ var tmp = D.createElement('div'); tmp.innerHTML = h; box.replaceWith(tmp.firstChild); prepBody(); touch(); }
-        else insertBlocks(h);
-      });
-    if (box){ $('#mdCbT').value = box.getAttribute('data-title') || ''; var pr = box.querySelector('pre'); $('#mdCbX').value = pr ? pr.textContent : box.textContent; }
+    var old = D.getElementById('cbxEd'); if (old) old.remove();
+    var ov = D.createElement('div'); ov.className = 'ad-modal cbe'; ov.id = 'cbxEd';
+    ov.innerHTML =
+      '<div class="cbe-in" role="dialog" aria-label="복사 박스">' +
+        '<div class="cbe-top"><b>' + (box ? '복사 박스 고치기' : '복사 박스') + '</b><button type="button" class="cbe-x" data-x aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+        '<div class="cbe-scroll">' +
+          '<section class="cbe-card">' +
+            '<label class="cbe-k" for="cbeT">제목</label>' +
+            '<input id="cbeT" class="cbe-f" placeholder="비우면 제목줄 없이 나옵니다" maxlength="60" spellcheck="false">' +
+            '<p class="cbe-help">제목은 박스 위에 작게 보이고, 복사되지 않습니다.</p>' +
+            '<label class="cbe-k" for="cbeX">프롬프트</label>' +
+            '<textarea id="cbeX" class="cbe-f cbe-x2" rows="9" spellcheck="false"></textarea>' +
+            '<p class="cbe-help"><code>##</code> 로 시작하는 줄은 라벨로만 보이고 복사에서는 빠집니다. 줄바꿈은 그대로 유지됩니다.<br>' +
+              '<code>==글자==</code> 는 포인트색으로 강조됩니다. 다른 색은 <code>==#2f5bea:글자==</code> 처럼 씁니다. 복사할 때는 <code>==</code> 표시만 빠지고 글자는 그대로 들어갑니다.<br>' +
+              '<code>{{user}}</code> <code>{{char}}</code> 가 있으면 ⇄ 바꾸기와 단어 바꾸기 버튼이 자동으로 붙습니다.</p>' +
+          '</section>' +
+          '<section class="cbe-card">' +
+            '<div class="cbe-k">미리보기</div>' +
+            '<div class="cbe-seg" role="tablist"><button type="button" data-w="pc" class="on">PC</button><button type="button" data-w="m">폰 360</button></div>' +
+            '<div class="cbe-stage"><div class="cbe-pv" id="cbePv"></div></div>' +
+          '</section>' +
+        '</div>' +
+        '<div class="cbe-btns"><button type="button" class="ad-btn" data-x>취소</button><button type="button" class="ad-btn pri" id="cbeOk">' + (box ? '고치기' : '넣기') + '</button></div>' +
+      '</div>';
+    D.body.appendChild(ov);
+    var T = $('#cbeT', ov), X = $('#cbeX', ov), PV = $('#cbePv', ov);
+    X.placeholder = CBX_PH;
+    if (box){ T.value = box.getAttribute('data-title') || ''; var pr = box.querySelector('pre'); X.value = pr ? pr.textContent : box.textContent; }
+    function raw(){ return (X.value || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, ''); }
+    function paint(){
+      PV.innerHTML = '';
+      var el = D.createElement('div'); el.className = 'sy-cbox';
+      var t = T.value.trim(); if (t) el.setAttribute('data-title', t);
+      var p = D.createElement('pre'); p.textContent = raw(); el.appendChild(p);
+      PV.appendChild(el);
+      if (window.SYCbox) window.SYCbox.build(el);
+    }
+    var pt; function later(){ clearTimeout(pt); pt = setTimeout(paint, 120); }
+    T.addEventListener('input', later); X.addEventListener('input', later);
+    $('.cbe-seg', ov).addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b) return;
+      $$('.cbe-seg button', ov).forEach(function(x){ x.classList.toggle('on', x === b); });
+      PV.classList.toggle('m', b.getAttribute('data-w') === 'm');
+    });
+    function close(){ ov.remove(); D.removeEventListener('keydown', onKey, true); }
+    function onKey(e){ if (e.key === 'Escape'){ e.stopPropagation(); close(); } }
+    D.addEventListener('keydown', onKey, true);
+    ov.addEventListener('click', function(e){ if (e.target === ov || e.target.closest('[data-x]')) close(); });
+    $('#cbeOk', ov).addEventListener('click', function(){
+      var t = T.value.trim(), x = raw();
+      if (!x){ toast('프롬프트 내용을 입력해 주세요.', true); X.focus(); return; }
+      var h = '<div class="sy-cbox"' + (t ? ' data-title="' + attr(t) + '"' : '') + ' contenteditable="false"><pre>' + esc(x) + '</pre></div>';
+      close();
+      if (box && ED.contains(box)){ var tmp = D.createElement('div'); tmp.innerHTML = h; box.replaceWith(tmp.firstChild); prepBody(); touch(); }
+      else insertBlocks(h);
+    });
+    paint();
+    setTimeout(function(){ (box ? X : T).focus(); }, 30);
   }
   ED.addEventListener('dblclick', function(e){
     var b = e.target.closest && e.target.closest('.sy-cbox'); if (!b || !ED.contains(b)) return; e.preventDefault(); askCopy(b);
