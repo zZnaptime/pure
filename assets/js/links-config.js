@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 11,
+  "v": 12,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -59,6 +59,18 @@ window.SY_LINKS = {
       "desc": "우리 둘 다 고장 난 거야. 근데 고장 난 것끼리\n붙잡고 있으면 좀 덜 흔들리더라고.",
       "href": "https://yejun.partners/",
       "img": "https://club.purewith.me/banner/utopia.png"
+    },
+    {
+      "title": "gravity",
+      "desc": "BI & ON",
+      "href": "https://biwooju.space/",
+      "img": "https://club.purewith.me/banner/bi.png"
+    },
+    {
+      "title": "milkyway",
+      "desc": "MAGAZINE RECEIPT",
+      "href": "https://milkyway.ink/",
+      "img": "https://club.purewith.me/banner/papico.png"
     },
     {
       "title": "Love story",
