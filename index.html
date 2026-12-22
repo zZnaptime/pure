@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="assets/css/halloween.css">
   <link rel="stylesheet" href="assets/css/tools.css">
   <link rel="stylesheet" href="assets/css/theme-glass.css">
+  <link rel="stylesheet" href="assets/css/guard.css">
   <link rel="stylesheet" href="assets/css/bgm.css">
   <link rel="stylesheet" href="assets/css/birthday.css">
   <!-- 플레이리스트 · 메신저 · 알림 · 인터넷 · 링크 허브 설정 -->
@@ -206,6 +207,7 @@
     <button type="button" data-open="aol" class="ap-aol"><span class="ic"><svg class="ico"><use href="#i-sword"/></svg></span>AoL</button>
     <button type="button" data-open="hub" class="ap-hub"><span class="ic"><svg class="ico"><use href="#i-hub"/></svg></span>Link Hub</button>
     <button type="button" data-open="link" class="ap-link"><span class="ic"><svg class="ico"><use href="#i-link"/></svg></span>Neighbors</button>
+    <button type="button" data-open="gb" class="ap-gb"><span class="ic"><svg class="ico"><use href="#i-pen"/></svg></span>Guestbook</button>
     <button type="button" data-open="cat" class="ap-cat"><span class="ic"><svg class="ico"><use href="#i-folder"/></svg></span>Records</button>
   </div>
   <p class="st-cap">QUICK</p>
@@ -277,6 +279,7 @@
     <button type="button" class="dico ap-web" data-open="web"><span class="ic"><svg class="ico"><use href="#i-globe"/></svg></span><span>Internet</span></button>
     <button type="button" class="dico ap-aol" data-open="aol"><span class="ic"><svg class="ico"><use href="#i-sword"/></svg></span><span>ARCH of Legends</span></button>
     <button type="button" class="dico ap-hub" data-open="hub"><span class="ic"><svg class="ico"><use href="#i-hub"/></svg></span><span>Link Hub</span></button>
+    <button type="button" class="dico ap-gb" data-open="gb"><span class="ic"><svg class="ico"><use href="#i-pen"/></svg></span><span>Guestbook</span></button>
     <button type="button" class="dico ap-cat" data-open="cat"><span class="ic"><svg class="ico"><use href="#i-folder"/></svg></span><span>Records</span></button>
     <button type="button" class="dico ap-notice" data-open="notice" id="dico-notice" hidden><span class="ic"><svg class="ico"><use href="#i-bulletin"/></svg></span><span>Notice</span></button>
   </nav>
@@ -702,6 +705,7 @@
     <div class="ex-tool"><span class="ex-nav"><i data-open="cat" title="폴더 목록">‹</i><i>›</i></span><span class="ex-path"><svg class="ico"><use href="#i-cross"/></svg>ARCH <i>›</i> Records <i>›</i> <b id="lsPath">전체</b></span>
       <span class="ls-view"><button type="button" onclick="setLayout('grid')" title="그리드" aria-label="그리드"><svg class="ico"><use href="#i-tile"/></svg></button><button type="button" onclick="setLayout('list')" title="리스트" aria-label="리스트"><svg class="ico"><use href="#i-list"/></svg></button></span></div>
     <div class="wbody"><div class="ls-body" id="lsBody"></div></div>
+    <nav class="sy-pager" id="lsPager" aria-label="페이지" hidden></nav>
     <footer class="ex-foot"><span id="lsCount">—</span><span>ARCH CLINIC</span></footer>
   </section>
 
@@ -766,6 +770,46 @@
     <footer class="hb-foot"><span>✚ ARCH PERSONAL DIRECTORY</span><span id="hubCount">0 LINKS</span></footer>
   </section>
 
+  <!-- ── Guestbook : 방명록 (처방전에 쓰고 간호 기록지로 보기 · assets/js/guestbook.js) ── -->
+  <section class="win app-gb" id="w-gb" data-win="gb" data-home data-title="Guestbook" aria-label="방명록">
+    <header class="wbar"><svg class="ico ex-ico"><use href="#i-pen"/></svg><b class="wname">Guestbook</b><small class="wsub">간호 기록지</small><span class="wbtns"><button type="button" class="wmin" aria-label="최소화"><svg><use href="#i-min"/></svg></button><button type="button" class="wx" aria-label="닫기"><svg><use href="#i-x"/></svg></button></span></header>
+    <div class="wbody">
+      <div class="gb-top">
+        <form class="gb-pad" id="gbForm" aria-label="방명록 쓰기" autocomplete="off">
+          <div class="gb-perf" aria-hidden="true"></div>
+          <div class="gb-head">
+            <div class="gb-rx"><span class="gb-rxm">R<span>x</span></span><div><b>방문 처방전</b><div class="gb-lab">PRESCRIPTION · GUEST</div></div></div>
+            <div class="gb-ward"><div class="gb-lab">ARCH CLINIC</div><div class="gb-no">WARD 3F · No.<span id="gbNo">0001</span></div></div>
+          </div>
+          <div class="gb-cells">
+            <label class="gb-cell"><span class="gb-lab">환자명 · NAME</span><input name="name" maxlength="20" placeholder="이름"></label>
+            <label class="gb-cell"><span class="gb-lab">확인 번호 · PIN</span><input name="pin" type="password" maxlength="64" placeholder="4자 이상 · 삭제용" autocomplete="new-password"></label>
+          </div>
+          <div class="gb-txt"><span class="gb-lab" aria-hidden="true">처방 내용</span><label class="gb-sr" for="gbText">처방 내용</label><textarea id="gbText" name="text" class="gb-ruled" maxlength="1000" placeholder="남길 말"></textarea></div>
+          <label class="gb-sec">
+            <span class="gb-lk"><svg width="12" height="14" viewBox="0 0 48 56" aria-hidden="true"><path d="M13 25V17a11 11 0 0 1 22 0v8" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="4" y="23" width="40" height="31" rx="9" fill="currentColor"/></svg></span><b>비공개 설정</b><span>담당 메딕만 열람</span>
+            <input type="checkbox" name="secret" class="gb-sr"><span class="gb-sw" aria-hidden="true"><i></i></span>
+          </label>
+          <input name="website" class="gb-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="gb-foot">
+            <div class="gb-sign"><div class="gb-lab">서명</div><div class="gb-sline" id="gbSign">—</div></div>
+            <button type="submit" class="gb-send">처방 등록</button>
+          </div>
+        </form>
+      </div>
+      <div class="gb-listhead">
+        <div><div class="gb-lab">NURSING RECORD · WARD 3F</div><div class="gb-title">방문 기록지</div></div>
+        <div class="gb-sheet"><div class="gb-lab">SHEET</div><b id="gbSheet">01 / 01</b></div>
+      </div>
+      <div class="gb-table">
+        <div class="gb-tr gb-th"><div class="gb-lab">시각</div><div class="gb-lab">기록</div><div class="gb-lab">서명</div></div>
+        <div id="gbRows"></div>
+      </div>
+    </div>
+    <nav class="sy-pager gb-pager" id="gbPager" aria-label="페이지" hidden></nav>
+    <footer class="ex-foot"><span id="gbCount">—</span><span>ARCH CLINIC</span></footer>
+  </section>
+
 </div><!-- /.sy-float -->
 
 <!-- ══════════════ 하단 태스크바 ══════════════ -->
@@ -793,11 +837,14 @@
 
 
 <script src="assets/js/vault-crypto.js"></script>
+<script src="assets/js/post-lock.js"></script>
+<script src="assets/js/guard.js"></script>
 <script src="assets/js/vault.js"></script>
 <script src="assets/js/halloween.js"></script>
 <script src="assets/js/tools.js"></script>
 <script src="assets/js/links.js"></script>
 <script src="assets/js/site.js"></script>
+<script src="assets/js/guestbook.js"></script>
 <script src="assets/js/apps.js"></script>
 <script src="assets/js/profile.js"></script>
 <script src="assets/js/aol.js"></script>

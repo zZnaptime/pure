@@ -17,6 +17,12 @@ posts/*.md  →  posts/posts.json
   --due   : 지금 공개돼야 할 글 목록과 posts.json 이 다르면 due=true 출력 (배포가 필요한지 확인용 · pyyaml 없어도 동작)
   --strip : 임시저장 · 예약 글의 원본(.md)을 배포 폴더에서 지우기 (배포 직전에만 · 저장소에는 그대로)
 
+비밀글 · 잠긴 임시저장
+  - lock: true 인 글은 본문이 이미 암호문(<div class="sy-lock" …>)이라 그대로 넣고, 요약 · 썸네일 · 미리보기 카드에 본문이 새지 않게 비워 둬요.
+  - sealed: "…" 인 글(관리 열쇠로 잠근 임시저장 · 예약 글)은 공개 시각이 되면 저장소 Secret SY_OWNER_KEY 로 풀어서
+    글 파일을 원래 모양으로 되돌려 저장하고 공개해요. Secret 이 없거나 틀리면 공개하지 않고 경고만 남겨요.
+  - blur: true 인 글은 홈 카드 썸네일을 가려 두고, 링크 미리보기 카드에도 썸네일 대신 기본 카드를 써요.
+
 --pages 로 실행하면 (GitHub Actions 에서만) 배포용 파일을 추가로 만들어요. 저장소에는 안 남아요.
   - 도메인/주소/index.html : 짧은 주소 → 홈의 그 글 창으로 연결 + 링크 미리보기 카드
   - index.html 의 미리보기 카드 태그를 홈 설정 값으로 채우기
@@ -115,6 +121,24 @@ def scan():
     return out
 
 
+def unseal(val):
+    """sealed 값 → 원래 글 파일 내용 (관리 열쇠 = 환경변수 SY_OWNER_KEY) · 못 풀면 None"""
+    import base64, hashlib, unicodedata
+    key = os.environ.get('SY_OWNER_KEY', '')
+    if not key:
+        return None
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        o = json.loads(base64.b64decode(str(val)).decode('utf-8'))
+        k = hashlib.pbkdf2_hmac('sha256', unicodedata.normalize('NFC', key).encode('utf-8'),
+                                base64.b64decode(o['kdf']['salt']), int(o['kdf']['iter']), 32)
+        ct = base64.b64decode(o['ct'])
+        return AESGCM(k).decrypt(ct[:12], ct[12:], None).decode('utf-8').replace('\r\n', '\n')
+    except Exception as e:
+        print('  ! 잠긴 글을 풀지 못했어요 (%s)' % type(e).__name__)
+        return None
+
+
 def rel(u):
     """'/assets/uploads/a.png' → 'assets/uploads/a.png' (저장소 이름이 주소에 붙어도 안 깨지게)"""
     u = str(u or '').strip()
@@ -179,6 +203,14 @@ def main():
     for fn, meta, body, st, d in posts:
         if st != 'live':
             continue
+        if meta.get('sealed'):
+            inner = unseal(meta.get('sealed'))
+            if inner is None:
+                print('  ! %s : 관리 열쇠로 잠긴 글이라 공개하지 못했어요 · 저장소 Secret SY_OWNER_KEY 를 확인해 주세요' % fn)
+                continue
+            open(os.path.join(POSTS, fn), 'w', encoding='utf-8').write(inner)   # 공개됐으니 글 파일을 원래 모양으로
+            meta, body = read_meta(inner)
+            print('  · %s : 잠긴 예약 글을 풀어서 공개' % fn)
         slug = fn[:-3]
         url = norm_url(meta.get('url'))
         if url and (url in reserved or url in taken):
@@ -192,11 +224,12 @@ def main():
         else:
             body_html = markdown.markdown(body, extensions=['extra', 'sane_lists', 'nl2br'])
         body_html = re.sub(r'(src|href)="/(?!/)', r'\1="', body_html)
-        thumb = rel(meta.get('thumbnail'))
-        if not thumb:
+        locked = bool(meta.get('lock')) or 'class="sy-lock"' in body_html
+        thumb = '' if locked else rel(meta.get('thumbnail'))
+        if not thumb and not locked:
             im = re.search(r'<img[^>]+src="([^"]+)"', body_html)
             thumb = im.group(1) if im else ''
-        summary = str(meta.get('summary') or '').strip() or text_of(body_html)[:110]
+        summary = '' if locked else (str(meta.get('summary') or '').strip() or text_of(body_html)[:110])
         price = meta.get('price')
         items.append({
             'slug': url,
@@ -220,6 +253,8 @@ def main():
             'album': str(meta.get('album') or ''),
             'songNoDl': bool(meta.get('songNoDl')),
             'lyrics': str(meta.get('lyrics') or ''),
+            'locked': locked,
+            'blur': bool(meta.get('blur')) and not locked,
             'html': body_html,
         })
     items.sort(key=lambda x: x['date'])
@@ -316,7 +351,7 @@ def make_pages(items):
     for it in items:
         title = clean_title(it['title']) + ' · ' + site
         d = (it.get('sub') or it.get('summary') or desc)[:150]
-        img = abs_url(base, it.get('thumbnail')) or og_img
+        img = og_img if it.get('blur') else (abs_url(base, it.get('thumbnail')) or og_img)   # 가린 썸네일은 미리보기 카드에도 안 보이게
         for name in [it['slug']] + it.get('aliases', []):
             if not name or name in RESERVED:
                 continue
@@ -398,7 +433,8 @@ NOT_FOUND = """<!doctype html>
 # ════════ 예약 발행 확인 (GitHub Actions 예약 실행) ════════
 def due():
     """지금 공개돼야 할 글 ≠ posts.json 에 있는 글 → 다시 배포할 차례"""
-    want = set(fn[:-3] for fn, meta, body, st, d in scan() if st == 'live')
+    nokey = os.environ.get('SY_HAS_KEY', 'true').lower() in ('false', '0', '')   # 관리 열쇠 Secret 이 없으면 잠긴 예약 글은 공개 못 하니 확인에서 빼기
+    want = set(fn[:-3] for fn, meta, body, st, d in scan() if st == 'live' and not (nokey and meta.get('sealed')))
     try:
         have = set(p.get('file') or p.get('slug') for p in json.load(open(OUT, encoding='utf-8')))
     except Exception:

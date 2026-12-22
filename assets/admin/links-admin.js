@@ -116,11 +116,11 @@
   }
   function item(el){ var k = el.closest('.lk-row'); if (!k) return null; var i = k.getAttribute('data-i'); return i === 'm' ? S.conf.mine : S.conf.list[+i]; }
 
-  /* ── 사진 올리기 : 원본 그대로 (gif 움직임 유지) ── */
+  /* ── 사진 올리기 : 화질 · 크기 그대로 (gif 움직임 유지) · png · jpg · webp 는 위치 · 기기 정보만 지움 (img-clean.js) ── */
   function pick(){
     return new Promise(function(ok){
       var f = D.createElement('input'); f.type = 'file'; f.accept = 'image/*';
-      f.addEventListener('change', function(){ ok(f.files && f.files[0]); }); f.click();
+      f.addEventListener('change', function(){ var x = f.files && f.files[0]; if (x && window.SYImg) SYImg.clean(x).then(ok); else ok(x); }); f.click();
     });
   }
   function slug(t){ var s = String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); return s || 'banner'; }

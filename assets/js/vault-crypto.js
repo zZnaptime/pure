@@ -67,5 +67,5 @@
     return deriveKey(pw, kdf.salt, kdf.iter).then(function(key){ return { key: key, kdf: kdf }; });
   }
 
-  window.SYV = { open: open, seal: seal, newKey: newKey, encBytes: encBytes, decBytes: decBytes, b64: b64, unb64: unb64, randId: randId, ITER: ITER };
+  window.SYV = { open: open, seal: seal, newKey: newKey, keyOf: deriveKey, encBytes: encBytes, decBytes: decBytes, b64: b64, unb64: unb64, randId: randId, ITER: ITER };
 })();

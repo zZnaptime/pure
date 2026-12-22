@@ -221,6 +221,9 @@
         <small class="dw-urlmsg" id="dwUrlMsg"></small>
       </div>
       <label class="ad-chk"><input type="checkbox" id="dwNotice"><span>공지사항으로 올리기 <small>카테고리 대신 NOTICE 에 들어가요</small></span></label>
+      <label class="ad-chk"><input type="checkbox" id="dwLock"><span>비밀글 <small>비밀번호를 아는 사람만 본문을 볼 수 있습니다 · 본문 · 사진 · 첨부는 암호화해서 저장</small></span></label>
+      <label class="ad-f" id="dwPwBox" hidden><span>글 비밀번호</span><input type="text" id="dwPw" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label class="ad-chk" id="dwBlurBox"><input type="checkbox" id="dwBlur"><span>썸네일 가리기 <small>홈 카드 썸네일을 가려 두고 눌러야 보입니다 · 링크 미리보기에도 안 나옴</small></span></label>
       <div class="ad-f"><span>썸네일 <small>· 고르지 않으면 본문 첫 사진</small></span>
         <div class="dw-thumbs" id="dwThumbs"></div>
       </div>
@@ -295,8 +298,10 @@
 
 <script src="assets/admin/js-yaml.min.js"></script>
 <script src="assets/js/copybox.js"></script>
+<script src="assets/admin/img-clean.js"></script>
 <script src="assets/admin/admin.js"></script>
 <script src="assets/js/vault-crypto.js"></script>
+<script src="assets/js/post-lock.js"></script>
 <script src="assets/admin/prompt-admin.js"></script>
 <script src="assets/admin/season-admin.js"></script>
 <script src="assets/admin/bgm-admin.js"></script>

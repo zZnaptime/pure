@@ -1,6 +1,7 @@
 # 글 목록(posts/posts.json)을 만들고 사이트를 GitHub Pages 에 올려요.
 # main 브랜치에 무언가 저장(커밋)될 때마다 자동으로 실행돼요. 직접 건드릴 필요 없어요.
 #
+# 잠긴 예약 글 : 관리 화면에서 관리 열쇠로 잠근 예약 글은 저장소 Secret SY_OWNER_KEY(관리 열쇠와 같은 값)가 있어야 공개 시각에 풀려요.
 # 예약 발행 : 30분마다(매시 7분 · 37분) 예약 글이 공개될 차례인지만 가볍게 확인합니다.
 #   차례가 된 글이 있을 때만 다시 빌드 · 배포하고, 없으면 확인만 하고 끝납니다.
 #   GitHub 예약 실행은 몇 분~수십 분 늦게 시작될 때가 있어서, 공개 시각보다 조금 늦게 올라갈 수 있습니다.
@@ -35,6 +36,8 @@ jobs:
 
       - name: 예약 글 확인
         id: due
+        env:
+          SY_HAS_KEY: ${{ secrets.SY_OWNER_KEY != '' }}
         run: python3 tools/build_posts.py --due >> "$GITHUB_OUTPUT"
 
   deploy:
@@ -55,8 +58,10 @@ jobs:
           python-version: '3.12'
 
       - name: 글 목록 만들기
+        env:
+          SY_OWNER_KEY: ${{ secrets.SY_OWNER_KEY }}   # 관리 열쇠 · 잠긴 예약 글을 공개 시각에 풀 때만 씀 (Settings → Secrets → Actions)
         run: |
-          pip install markdown pyyaml
+          pip install markdown pyyaml cryptography
           python tools/build_posts.py --pages
 
       - name: 글 목록 · 새로 붙은 글 번호 저장소에도 저장

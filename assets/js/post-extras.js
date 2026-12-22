@@ -73,8 +73,10 @@
   }
 
   function build(w){
-    if (w._song) return; w._song = 1;
+    if (w._song) return;
     var slug = (w.getAttribute('data-win') || '').replace(/^post-/, ''), p = post(slug);
+    if (p && p.locked && !w._syOpen) return;   /* 비밀글 : 연 다음에 (guard.js 가 다시 불러요) */
+    w._song = 1;
     if (p) enhance(w, p);
     if (!p || !p.song) return;
     var src = rel(p.song), cover = rel(p.songCover || p.thumbnail || ''), title = p.songTitle || (S().cleanTitle ? S().cleanTitle(p.title) : p.title);
@@ -223,4 +225,5 @@
   }
   new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); }).observe(D.body, { childList: true, subtree: true });
   scan(D.body);
+  window.SY_PX = { build: build };
 })();

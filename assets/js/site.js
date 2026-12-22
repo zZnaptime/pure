@@ -124,7 +124,7 @@ window.SY_MAIN = function (SET, POSTS) {
   }
   function addFallbackThumb(card){
     var tw = card.querySelector('.card-thumb-wrap');
-    if (thumbFallbackUrl && tw && !tw.querySelector('.card-thumb') && !tw.querySelector('.card-protected-overlay')){
+    if (thumbFallbackUrl && tw && !tw.querySelector('.card-thumb') && !tw.querySelector('.card-protected-overlay') && !tw.classList.contains('sy-lk-thumb')){
       var img = D.createElement('img'); img.className = 'card-thumb'; img.src = thumbFallbackUrl; img.alt = ''; img.loading = 'lazy'; tw.appendChild(img);
     }
   }
@@ -182,10 +182,12 @@ window.SY_MAIN = function (SET, POSTS) {
     var c = D.createElement('span'); c.className = 'cl-n'; c.textContent = pad(count, 2) + ' FILES';
     p.appendChild(t); p.appendChild(c); return p;
   }
-  function numberCards(grid){
+  function numberCards(grid, off){
+    off = off || 0;
     $$('.sheet-card', grid).forEach(function(card, i){
+      var ln = card.querySelector('.lk-no'); if (ln) ln.textContent = 'No.' + pad(off + i + 1, 2);
       var tw = card.querySelector('.card-thumb-wrap'); if (!tw || tw.querySelector('.card-no')) return;
-      var n = D.createElement('span'); n.className = 'card-no'; n.textContent = 'No.' + pad(i + 1, 2); tw.appendChild(n);
+      var n = D.createElement('span'); n.className = 'card-no'; n.textContent = 'No.' + pad(off + i + 1, 2); tw.appendChild(n);
     });
   }
 
@@ -435,7 +437,7 @@ window.SY_MAIN = function (SET, POSTS) {
     if (s.h) w.style.height = Math.max(120, Math.min(window.innerHeight - barH() - taskH() - 16, s.h)) + 'px';
     setXY(w, s.x, s.y); w._placed = true; return true;
   }
-  var DEF = { profile:[0, 560], aol:[0, 900], cat:[0, 320], link:[1, 340], player:[1, 336], notice:[0, 400], memo:[0,320], kit:[0,420], chat:[0,400], radar:[0,600], dday:[0,330], web:[0,600], hub:[0,340] };
+  var DEF = { profile:[0, 560], aol:[0, 900], cat:[0, 320], link:[1, 340], player:[1, 336], notice:[0, 400], memo:[0,320], kit:[0,420], chat:[0,400], radar:[0,600], dday:[0,330], web:[0,600], hub:[0,340], gb:[0,560] };
   function placeWin(id){
     var w = wins[id]; if (!w) return;
     if (applySaved(id)) return;
@@ -453,6 +455,7 @@ window.SY_MAIN = function (SET, POSTS) {
     else if (id === 'web'){ x = Math.max(110, Math.round((window.innerWidth - d[1]) / 2)); y = barH() + 24; w.style.height = Math.min(640, window.innerHeight - barH() - taskH() - 40) + 'px'; }
     else if (id === 'profile' || id === 'aol'){ x = Math.max(24, Math.round((window.innerWidth - d[1]) / 2)); y = barH() + 24; w.style.height = Math.min(id === 'aol' ? 620 : 700, window.innerHeight - barH() - taskH() - 40) + 'px'; }
     else if (id === 'hub'){ x = Math.max(110, window.innerWidth - d[1] - 60); y = barH() + 60; }
+    else if (id === 'gb'){ x = Math.max(110, Math.round((window.innerWidth - d[1]) / 2) + 80); y = barH() + 24; w.style.height = Math.min(720, window.innerHeight - barH() - taskH() - 40) + 'px'; }
     else if (isPost){ var n = (w._n || 0) % 5; x = Math.max(24, Math.round((window.innerWidth - d[1]) / 2) - 60 + n * 30); y = barH() + 24 + n * 26; }
     else if (id === 'list'){ x = Math.max(24, Math.round((window.innerWidth - d[1]) / 2) - 120); y = barH() + 40; }
     else { x = 140 + (zTop % 6) * 26; y = barH() + 80 + (zTop % 6) * 22; }
@@ -555,13 +558,23 @@ window.SY_MAIN = function (SET, POSTS) {
 
   /* ════════ 글 · 목록을 창으로 열기 ════════ */
   function cardHTMLw(p, notice){
-    return '<a class="sheet-card ' + (notice ? 'ds-notice-card' : 'ds-card') + '" href="?p=' + encodeURIComponent(p.slug) + '" data-post="' + esc(p.slug) + '"' + (notice ? ' data-notice="true"' : ' data-category="' + esc(p.category || '') + '"') + '>' +
-      '<div class="card-thumb-wrap"><div class="card-thumb-placeholder"></div>' + thumbImg(p, 'card-thumb') + '</div>' +
+    return '<a class="sheet-card ' + (notice ? 'ds-notice-card' : 'ds-card') + (p.locked ? ' is-locked' : '') + '" href="?p=' + encodeURIComponent(p.slug) + '" data-post="' + esc(p.slug) + '"' + (notice ? ' data-notice="true"' : ' data-category="' + esc(p.category || '') + '"') + '>' +
+      cardThumb(p) +
       '<div class="card-body">' +
         '<div class="card-title-row"><span class="card-name">' + esc(notice ? p.title : tagTitle(p)) + '</span><span class="card-badge">' + esc(notice ? 'NOTICE' : (p.category || '미분류')) + '</span></div>' +
-        '<p class="card-summary">' + esc(p.summary || '') + '</p>' +
+        '<p class="card-summary">' + esc(p.locked ? '잠긴 기록입니다.' : (p.summary || '')) + '</p>' +
         '<p class="card-date">' + esc(p.dateText || '') + '</p>' +
-      '</div></a>';
+      '</div>' + (p.locked && window.SYG ? SYG.lockRow(cleanTitle(p.title)) : '') + '</a>';
+  }
+  /* 썸네일 : 비밀글은 잠금 원판, 썸네일 가리기는 커튼 (guard.js) */
+  function cardThumb(p){
+    if (window.SYG) return SYG.thumb(p, thumbImg(p, 'card-thumb'));
+    return '<div class="card-thumb-wrap"><div class="card-thumb-placeholder"></div>' + thumbImg(p, 'card-thumb') + '</div>';
+  }
+  function relThumb(r){
+    if (!r.thumbnail) return '<div class="related-thumb-wrap"><div class="card-thumb-placeholder"></div></div>';
+    if (r.blur && !r.locked && window.SYG) return '<div class="related-thumb-wrap sy-cur shut">' + thumbImg(r, 'related-thumb') + SYG.curtain() + '</div>';
+    return '<div class="related-thumb-wrap">' + thumbImg(r, 'related-thumb') + '</div>';
   }
   /* Records 목록 창 : key = '' (전체) / 'notice' (공지) / 카테고리 이름 */
   function openList(key){
@@ -575,20 +588,30 @@ window.SY_MAIN = function (SET, POSTS) {
     $('#lsPath').textContent = notice ? 'Notice' : (key || '전체');
     $('#lsCount').textContent = items.length + '개 기록';
     w.setAttribute('data-title', title); w.setAttribute('data-list-key', key);
-    var body = $('#lsBody');
-    if (!items.length){ body.innerHTML = '<p class="empty-note">' + (notice ? '공지사항이 없어요.' : '아직 이 폴더에 기록이 없어요.') + '</p>'; }
-    else {
-      body.innerHTML = '<div class="card-grid' + (store.get('ds-layout') === 'list' || (function(){ try { return localStorage.getItem('ds-layout') === 'list'; } catch(e){ return false; } })() ? ' layout-list' : '') + '">' + items.map(function(p){ return cardHTMLw(p, notice); }).join('') + '</div>';
-      if (notice) initNoticeCards(); else initCards();
-      numberCards($('.card-grid', body));
+    var body = $('#lsBody'), pages = Math.max(1, Math.ceil(items.length / LIST_PER));
+    /* 한 페이지 12개씩 · PREV / NEXT (guard.js) */
+    function draw(page){
+      page = Math.min(pages, Math.max(1, page || 1)); w._page = page;
+      var off = (page - 1) * LIST_PER, show = items.slice(off, off + LIST_PER);
+      if (!items.length){ body.innerHTML = '<p class="empty-note">' + (notice ? '공지사항이 없어요.' : '아직 이 폴더에 기록이 없어요.') + '</p>'; }
+      else {
+        body.innerHTML = '<div class="card-grid' + (store.get('ds-layout') === 'list' || (function(){ try { return localStorage.getItem('ds-layout') === 'list'; } catch(e){ return false; } })() ? ' layout-list' : '') + '">' + show.map(function(p){ return cardHTMLw(p, notice); }).join('') + '</div>';
+        if (notice) initNoticeCards(); else initCards();
+        numberCards($('.card-grid', body), off);
+      }
+      if (page === 1){
+        if (notice && window.SY_VAULT) window.SY_VAULT.mount(body);   /* 공지 맨 앞 PROMPT 잠금 박스 */
+        if (window.SY_HW) window.SY_HW.mount(body, key);   /* etc 폴더 맨 앞 할로윈 상자 */
+        if (window.SY_TOOLS) window.SY_TOOLS.mount(body, key);   /* ! 폴더 맨 앞 윳! 툴 카드 */
+      }
+      if (window.SYG) SYG.pager($('#lsPager'), page, pages, draw);
+      var wb = $('.wbody', w); if (wb) wb.scrollTop = 0;
     }
-    if (notice && window.SY_VAULT) window.SY_VAULT.mount(body);   /* 공지 맨 앞 PROMPT 잠금 박스 */
-    if (window.SY_HW) window.SY_HW.mount(body, key);   /* etc 폴더 맨 앞 할로윈 상자 */
-    if (window.SY_TOOLS) window.SY_TOOLS.mount(body, key);   /* ! 폴더 맨 앞 윳! 툴 카드 */
+    draw(1);
     $$('#catList li a').forEach(function(a){ a.classList.toggle('cur', !notice && a.getAttribute('data-list') === key); });
-    var wb = $('.wbody', w); if (wb) wb.scrollTop = 0;
     openWin('list'); renderTabs();
   }
+  var LIST_PER = 12;
   /* 글 창 : 글마다 창 하나 (최대 5개까지 열림) */
   function postInner(p){
     var notice = !!p.notice, key = notice ? 'notice' : (p.category || '');
@@ -606,10 +629,10 @@ window.SY_MAIN = function (SET, POSTS) {
       '<div class="post-meta-bottom"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="post-date">' + esc(p.dateText || '') + '</span>' + price + '</div>' +
         '<button class="post-share-btn" type="button" data-copy-post="' + esc(p.slug) + '" title="링크 복사" aria-label="링크 복사"><svg class="ico"><use href="#i-share"/></svg></button></div>' +
       '<div class="post-rules"></div>' +
-      '<div class="post-body">' + (p.html || '') + '</div>' +
+      (p.locked && window.SYG ? SYG.lockBox() + '<div class="post-body" hidden></div>' : '<div class="post-body">' + (p.html || '') + '</div>') +
       '<div class="post-divider"></div>' +
       (same.length ? '<div class="post-related"><p class="post-related-label">' + esc(label) + '</p><div class="post-related-grid">' + same.map(function(r){
-        return '<a class="related-card" href="?p=' + encodeURIComponent(r.slug) + '" data-post="' + esc(r.slug) + '"><div class="related-thumb-wrap">' + (r.thumbnail ? thumbImg(r, 'related-thumb') : '<div class="card-thumb-placeholder"></div>') + '</div>' +
+        return '<a class="related-card" href="?p=' + encodeURIComponent(r.slug) + '" data-post="' + esc(r.slug) + '">' + relThumb(r) +
           '<div class="related-body"><p class="related-title">' + esc(cleanTitle(r.title)) + '</p><p class="related-date">' + esc(r.dateText || '') + '</p></div></a>';
       }).join('') + '</div></div>' : '') +
       '</article>';
@@ -627,9 +650,10 @@ window.SY_MAIN = function (SET, POSTS) {
       w.innerHTML = '<header class="wbar"><span class="wno">#' + (p.no || '—') + '</span><b class="wname">' + (p.notice ? 'Notice' : 'Clinical Record') + '</b><small class="wsub"></small>' +
         '<span class="wbtns"><button type="button" class="wmin" aria-label="최소화"><svg><use href="#i-min"/></svg></button><button type="button" class="wx" aria-label="닫기"><svg><use href="#i-x"/></svg></button></span></header>' +
         '<div class="wbody"><div class="pw-in">' + postInner(p) + '</div></div>';
-      $('.wsub', w).textContent = cleanTitle(p.title);
+      $('.wsub', w).textContent = p.locked ? '보호된 기록' : cleanTitle(p.title);
       ($('.sy-float') || body).appendChild(w);
       regWin(w); fixInlineColors($('.post-body', w));
+      if (p.locked && window.SYG) SYG.mountLock(w, p, { fix: fixInlineColors, title: cleanTitle(p.title) });
     }
     openWin(id);
     var wb = $('.wbody', w); if (wb && !w._seen){ wb.scrollTop = 0; w._seen = 1; }
@@ -934,20 +958,20 @@ window.SY_MAIN = function (SET, POSTS) {
   function thumbImg(p, cls){ return p.thumbnail ? '<img class="' + cls + '" src="' + esc(rel(p.thumbnail)) + '" alt="" loading="lazy">' : ''; }
   function cardHTML(p, notice){
     return '<div class="' + (notice ? 'ds-notice-staging' : 'ds-card-staging') + '">' +
-      '<a class="sheet-card ' + (notice ? 'ds-notice-card' : 'ds-card') + '" href="' + postUrl(p) + '"' + (notice ? ' data-notice="true"' : ' data-category="' + esc(p.category || '') + '"') + '>' +
-        '<div class="card-thumb-wrap"><div class="card-thumb-placeholder"></div>' + thumbImg(p, 'card-thumb') + '</div>' +
+      '<a class="sheet-card ' + (notice ? 'ds-notice-card' : 'ds-card') + (p.locked ? ' is-locked' : '') + '" href="' + postUrl(p) + '"' + (notice ? ' data-notice="true"' : ' data-category="' + esc(p.category || '') + '"') + '>' +
+        cardThumb(p) +
         '<div class="card-body">' +
           '<div class="card-title-row"><span class="card-name">' + esc(notice ? p.title : tagTitle(p)) + '</span><span class="card-badge">' + esc(notice ? 'NOTICE' : (p.category || '미분류')) + '</span></div>' +
-          '<p class="card-summary">' + esc(p.summary || '') + '</p>' +
+          '<p class="card-summary">' + esc(p.locked ? '잠긴 기록입니다.' : (p.summary || '')) + '</p>' +
           '<p class="card-date">' + esc(p.dateText || '') + '</p>' +
-        '</div>' +
+        '</div>' + (p.locked && window.SYG ? SYG.lockRow(cleanTitle(p.title)) : '') +
       '</a></div>';
   }
   function relatedHTML(list, label){
     if (!list.length) return '';
     return '<div class="post-related"><p class="post-related-label">' + esc(label) + '</p><div class="post-related-grid">' +
       list.map(function(r){
-        return '<a class="related-card" href="' + postUrl(r) + '"><div class="related-thumb-wrap">' + (r.thumbnail ? thumbImg(r, 'related-thumb') : '<div class="card-thumb-placeholder"></div>') + '</div>' +
+        return '<a class="related-card" href="' + postUrl(r) + '">' + relThumb(r) +
           '<div class="related-body"><p class="related-title">' + esc(cleanTitle(r.title)) + '</p><p class="related-date">' + esc(r.dateText || '') + '</p></div></a>';
       }).join('') + '</div></div>';
   }
@@ -966,7 +990,7 @@ window.SY_MAIN = function (SET, POSTS) {
       '<div class="post-meta-bottom"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="post-date">' + esc(p.dateText || '') + '</span></div>' +
         '<button class="post-share-btn" type="button" onclick="copyPostLink()" title="링크 복사" aria-label="링크 복사"><svg class="ico"><use href="#i-share"/></svg></button></div>' +
       '<div class="post-rules"></div>' +
-      '<div class="post-body">' + (p.html || '') + '</div>' +
+      (p.locked && window.SYG ? SYG.lockBox() + '<div class="post-body" hidden></div>' : '<div class="post-body">' + (p.html || '') + '</div>') +
       '<div class="post-divider"></div>' + relatedHTML(same, label) +
       '</article>';
   }
@@ -985,6 +1009,7 @@ window.SY_MAIN = function (SET, POSTS) {
     if (ROUTE === 'post' && ps){
       var p = postBySlug(SLUG);
       ps.innerHTML = p ? postHTML(p) : '<p class="empty-note">글을 찾을 수 없어요. <a href="./?c=">기록 전체 보기</a></p>';
+      if (p && p.locked && window.SYG) SYG.mountLock(ps, p, { fix: fixInlineColors });
     }
   }
 

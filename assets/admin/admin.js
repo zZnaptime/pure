@@ -184,6 +184,47 @@
   /* ── 예약 발행 : 글 날짜(한국 시간)가 지금보다 뒤면 그 시각까지 사이트에 안 보임 ── */
   function kstNow(){ var d = new Date(Date.now() + 9 * 3600e3); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
   function isSched(meta){ return !!meta && !meta.draft && !!meta.date && dateStr(meta.date) > kstNow(); }
+
+  /* ════════ 관리 열쇠 : 잠긴 임시저장 · 예약 글과 비밀글을 내가 여는 열쇠 (post-lock.js) ════════
+     · 저장소에는 확인용 암호문(assets/admin/owner-check.txt)만 올라가요 · 열쇠 자체는 어디에도 안 올라가요
+     · 예약 글이 제시간에 공개되려면 저장소 Settings → Secrets → Actions 에 SY_OWNER_KEY 로 같은 값을 넣어 둬야 해요 */
+  var OKEY = 'sy-admin-key', OCHECK = 'assets/admin/owner-check.txt', OWNER = null;
+  try { OWNER = localStorage.getItem(OKEY) || null; } catch(e){}
+  function askOwner(why){
+    return new Promise(function(done){
+      raw(OCHECK).then(function(t){ return String(t || '').trim(); }, function(e){ if (e && e.status === 404) return ''; throw e; }).then(function(check){
+        var first = !check, settled = false;
+        function fin(v){ if (settled) return; settled = true; $('#mdNo').removeEventListener('click', no); done(v); }
+        function no(){ fin(null); }
+        modal('관리 열쇠', '<p class="dw-note" style="text-align:left;margin:0 0 12px">' + esc(why) + (first ? '<br>처음 정하는 관리 열쇠입니다. 잊으면 잠긴 글을 열 수 없으니 따로 적어 두는 것을 권장합니다.' : '') + '</p>' +
+          '<label class="ad-f"><span>관리 열쇠</span><input type="password" id="mdOk1" autocomplete="new-password"></label>' +
+          (first ? '<label class="ad-f"><span>한 번 더</span><input type="password" id="mdOk2" autocomplete="new-password"></label>' : '') +
+          '<label class="ad-chk"><input type="checkbox" id="mdRem" checked><span>이 브라우저에 기억 <small>관리 화면이 연결된 내 브라우저에서만</small></span></label>', function(){
+          var v = $('#mdOk1').value, rem = $('#mdRem').checked;
+          if (!v){ toast('관리 열쇠를 입력해 주세요.', true); return fin(null); }
+          if (first && v !== $('#mdOk2').value){ toast('두 번 입력한 관리 열쇠가 다릅니다.', true); return fin(null); }
+          var go = first
+            ? SYLock.seal('syringe-owner-check', v).then(function(c){ return commit([{ path: OCHECK, b64: textB64(c + '\n') }], '관리 열쇠 확인값 (Syringe 글쓰기)'); })
+            : SYLock.unseal(check, v);
+          toast('관리 열쇠 확인 중…');
+          go.then(function(){
+            OWNER = v; if (rem) try { localStorage.setItem(OKEY, v); } catch(e){}
+            fin(v);
+          }, function(e){ toast(e && e.bad ? '관리 열쇠가 맞지 않습니다.' : '관리 열쇠 확인 실패: ' + ((e && e.message) || e), true); fin(null); });
+        });
+        $('#mdNo').addEventListener('click', no);
+      }).catch(function(e){ toast('관리 열쇠 확인 실패: ' + ((e && e.message) || e), true); done(null); });
+    });
+  }
+  function ownerKey(why){ return OWNER ? Promise.resolve(OWNER) : askOwner(why); }
+  /* 글 파일 읽기 : 잠긴 임시저장(sealed)이면 관리 열쇠로 풀기 · 열쇠가 없으면 제목 대신 (잠긴 글) */
+  function sealedStub(meta){ return { meta: { title: '(잠긴 글)', date: meta.date, draft: !!meta.draft, sealed: true }, body: '', sealed: true }; }
+  function readMd(t){
+    var md = parseMd(t);
+    if (!md.meta.sealed) return Promise.resolve(md);
+    if (!OWNER) return Promise.resolve(sealedStub(md.meta));
+    return SYLock.unseal(md.meta.sealed, OWNER).then(function(t2){ var x = parseMd(t2); x.wasSealed = true; return x; }, function(){ return sealedStub(md.meta); });
+  }
   function whenText(v){
     var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/); if (!m) return String(v || '');
     var wd = '일월화수목금토'.charAt(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay());
@@ -201,7 +242,7 @@
       return todo.reduce(function(pr, f){
         return pr.then(function(){
           var slug = f.name.replace(/\.md$/, '');
-          return raw('posts/' + slug + '.md').then(function(t){ out.push({ slug: slug, meta: parseMd(t).meta }); }).catch(function(){ out.push({ slug: slug, meta: {} }); });
+          return raw('posts/' + slug + '.md').then(readMd).then(function(md){ out.push({ slug: slug, meta: md.meta }); }).catch(function(){ out.push({ slug: slug, meta: {} }); });
         });
       }, Promise.resolve()).then(function(){
         EXTRA = {}; out.forEach(function(x){ EXTRA[x.slug] = { url: normUrl(x.meta.url), aliases: (x.meta.aliases || []).map(normUrl) }; }); mergeExtra();
@@ -235,15 +276,15 @@
       (r[1] || []).forEach(function(p){ built[p.file || p.slug] = p; }); setUrls(r[1]);
       POSTS = files.map(function(f){
         var slug = f.name.replace(/\.md$/, ''), b = built[slug];
-        return b ? { slug: slug, url: b.file ? b.slug : '', title: b.title, date: b.date, category: b.category, notice: b.notice, song: !!b.song, draft: false } : { slug: slug, title: null, date: slug.slice(0, 10), pending: true };
+        return b ? { slug: slug, url: b.file ? b.slug : '', title: b.title, date: b.date, category: b.category, notice: b.notice, song: !!b.song, locked: !!b.locked, draft: false } : { slug: slug, title: null, date: slug.slice(0, 10), pending: true };
       });
       renderList();
       /* 아직 목록에 없는 글 (임시저장 · 방금 올린 글) 은 파일을 직접 읽어서 제목 채우기 */
       var todo = POSTS.filter(function(p){ return p.pending; });
       return todo.reduce(function(pr, p){
         return pr.then(function(){
-          return raw('posts/' + p.slug + '.md').then(function(t){
-            var x = parseMd(t).meta; p.title = x.title || '(제목 없음)'; p.date = dateStr(x.date) || p.date; p.category = x.notice ? '' : (x.category || ''); p.notice = !!x.notice; p.draft = !!x.draft; p.song = !!x.song; p.url = normUrl(x.url); p.pending = false; p.sched = isSched(x); p.fresh = !x.draft && !p.sched;
+          return raw('posts/' + p.slug + '.md').then(readMd).then(function(md){
+            var x = md.meta; p.title = x.title || '(제목 없음)'; p.date = dateStr(x.date) || p.date; p.category = x.notice ? '' : (x.category || ''); p.notice = !!x.notice; p.draft = !!x.draft; p.song = !!x.song; p.sealed = !!x.sealed; p.locked = !!x.lock; p.url = normUrl(x.url); p.pending = false; p.sched = isSched(x); p.fresh = !x.draft && !p.sched;
             EXTRA = EXTRA || {}; EXTRA[p.slug] = { url: p.url, aliases: (x.aliases || []).map(normUrl) }; mergeExtra();
           }).catch(function(){ p.title = p.slug; p.pending = false; });
         });
@@ -268,7 +309,7 @@
       return '<li><a class="r-main" href="#edit/' + encodeURIComponent(p.slug) + '">' +
         '<span class="r-cat">' + esc(p.notice ? 'NOTICE' : (p.category || '미분류')) + '</span>' +
         '<b>' + (p.title == null ? '<em class="r-load">불러오는 중…</em>' : esc(p.title)) + '</b>' +
-        (p.url ? '<i class="r-tag url">/' + esc(p.url) + '</i>' : '') + (p.song ? '<i class="r-tag song">♪</i>' : '') + (p.draft ? '<i class="r-tag draft">임시저장</i>' : '') + (p.sched ? '<i class="r-tag sched" title="' + esc(whenText(p.date)) + ' 이후 자동 공개">예약 · ' + esc(shortWhen(p.date)) + '</i>' : '') + (p.fresh ? '<i class="r-tag fresh">반영 중</i>' : '') +
+        (p.url ? '<i class="r-tag url">/' + esc(p.url) + '</i>' : '') + (p.song ? '<i class="r-tag song">♪</i>' : '') + (p.locked ? '<i class="r-tag url">비밀글</i>' : '') + (p.sealed ? '<i class="r-tag url">잠김</i>' : '') + (p.draft ? '<i class="r-tag draft">임시저장</i>' : '') + (p.sched ? '<i class="r-tag sched" title="' + esc(whenText(p.date)) + ' 이후 자동 공개">예약 · ' + esc(shortWhen(p.date)) + '</i>' : '') + (p.fresh ? '<i class="r-tag fresh">반영 중</i>' : '') +
         '<time>' + esc(String(p.date || '').slice(0, 10)) + '</time></a>' +
         '<span class="r-act"><a href="./?p=' + encodeURIComponent(p.url || p.slug) + '" target="_blank" rel="noopener" title="사이트에서 보기">보기</a><button type="button" data-del="' + esc(p.slug) + '">삭제</button></span></li>';
     }).join('') : '<li class="ad-empty">' + (POSTS.length ? '찾는 글이 없어요.' : '아직 글이 없어요. 오른쪽 위 ＋ 새 글!') + '</li>';
@@ -324,7 +365,7 @@
   function openEditor(slug){
     show('vEdit'); lastHash = location.hash;
     pend = {}; taken = null; thumbSel = null; dwInit = false; $('#dw').hidden = true; IB.hidden = true; setMode('wys');
-    cur = { slug: slug, path: slug ? 'posts/' + slug + '.md' : null, meta: {} };
+    cur = { slug: slug, path: slug ? 'posts/' + slug + '.md' : null, meta: {}, lockState: null };
     ED.innerHTML = '<p><br></p>'; TITLE.value = ''; autoGrow(); musicFrom({}); $('#edState').textContent = slug ? '불러오는 중…' : '';
     var cats = function(){ CAT.innerHTML = '<option value="">카테고리</option>' + categories().map(function(c){ return '<option>' + esc(c) + '</option>'; }).join(''); };
     var ready = Promise.all([(SETTINGS.categories ? Promise.resolve() : loadSettings()), loadRootNames(), raw('posts/posts.json').then(JSON.parse).then(function(a){ setUrls(a); return EXTRA ? null : scanUnbuilt(a).catch(function(){}); }).catch(function(){})]).then(cats);
@@ -336,16 +377,66 @@
       });
       return;
     }
+    var built0;
     Promise.all([ready, raw(cur.path), raw('posts/posts.json').then(JSON.parse).catch(function(){ return []; })]).then(function(r){
-      var md = parseMd(r[1]), built = (r[2] || []).filter(function(p){ return (p.file || p.slug) === slug; })[0];
+      built0 = r[2];
+      return openSealed(r[1]);
+    }).then(function(md){
+      var built = (built0 || []).filter(function(p){ return (p.file || p.slug) === slug; })[0];
       /* 파일에 주소가 아직 안 적혀 있어도 (배포가 방금 번호를 붙인 경우) 지금 쓰는 주소를 이어받기 */
       if (!md.meta.url && built && built.file) md.meta.url = built.slug;
       var html = md.meta.format === 'html' ? md.body : (built && built.html) || mdToHtml(md.body);
       cur.meta = md.meta;
-      var bk = backup.get(slug);
-      if (bk && confirm('이 글에 저장 안 한 수정 내용이 남아 있어요. 이어서 쓸까요?')) fill(bk.meta, bk.html, true);
-      else { backup.del(slug); fill(md.meta, html, false); }
-    }).catch(function(e){ toast('글을 못 불러왔어요: ' + (e.message || e), true); location.hash = '#list'; });
+      return unlockBody(html).then(function(html){
+        var bk = backup.get(slug);
+        if (bk && confirm('이 글에 저장 안 한 수정 내용이 남아 있어요. 이어서 쓸까요?')) fill(bk.meta, bk.html, true);
+        else { backup.del(slug); fill(md.meta, html, false); }
+        showLocked();
+      });
+    }).catch(function(e){ toast(e && e.cancel ? '잠긴 글이라 열지 않았어요.' : '글을 못 불러왔어요: ' + ((e && e.message) || e), true); location.hash = '#list'; });
+  }
+  /* 잠긴 임시저장 · 예약 글 : 관리 열쇠로 풀어서 편집기에 */
+  function openSealed(t){
+    var md = parseMd(t);
+    if (!md.meta.sealed) return Promise.resolve(md);
+    return ownerKey('잠긴 임시저장 글입니다. 관리 열쇠를 입력하면 열립니다.').then(function(k){
+      if (!k) return Promise.reject({ cancel: true });
+      return SYLock.unseal(md.meta.sealed, k).then(function(t2){ return parseMd(t2); }, function(e){
+        if (e && e.bad){ OWNER = null; try { localStorage.removeItem(OKEY); } catch(x){} }
+        throw e;
+      });
+    });
+  }
+  /* 비밀글 본문 : 관리 열쇠 → 안 되면 글 비밀번호를 물어서 풀기 */
+  function unlockBody(html){
+    var lk = SYLock.lockOf(html);
+    if (!lk){ cur.lockState = null; return Promise.resolve(html); }
+    function done(r){ cur.lockState = { raw: r.raw, lock: r.lock }; return r.html; }
+    function askPw(){
+      return new Promise(function(ok, bad){
+        var settled = false;
+        function no(){ if (settled) return; settled = true; $('#mdNo').removeEventListener('click', no); bad({ cancel: true }); }
+        modal('비밀글 열기', '<p class="dw-note" style="text-align:left;margin:0 0 12px">비밀글입니다. 글 비밀번호를 입력하면 편집할 수 있습니다.</p><label class="ad-f"><span>글 비밀번호</span><input type="password" id="mdLk" autocomplete="off"></label>', function(){
+          settled = true; $('#mdNo').removeEventListener('click', no);
+          SYLock.open(lk, $('#mdLk').value).then(function(r){ ok(done(r)); }, function(e){ toast(e && e.bad ? '비밀번호가 맞지 않습니다.' : ((e && e.message) || e), true); askPw().then(ok, bad); });
+        });
+        $('#mdNo').addEventListener('click', no);
+      });
+    }
+    if (OWNER && lk.ko) return SYLock.open(lk, OWNER, true).then(done, askPw);
+    return askPw();
+  }
+  /* 잠긴 사진 · 첨부를 편집기에서 보이게 (암호문 .bin → 풀어서 임시 주소) */
+  function showLocked(){
+    if (!cur || !cur.lockState) return;
+    var rawK = cur.lockState.raw;
+    $$('[data-sylock-src],[data-sylock-href]', ED).forEach(function(x){
+      var path = x.getAttribute('data-sylock-src') || x.getAttribute('data-sylock-href');
+      rawBin(path).then(function(b){ return SYLock.decFile(rawK, new Uint8Array(b)); }).then(function(p){
+        var u = URL.createObjectURL(new Blob([p], { type: x.tagName === 'IMG' ? (x.getAttribute('data-type') || 'image/png') : 'application/octet-stream' }));
+        x.setAttribute(x.tagName === 'IMG' ? 'src' : 'href', u);
+      }).catch(function(){});
+    });
   }
   function fill(meta, html, isDirty){
     cur.meta = Object.assign({}, cur.meta, meta);
@@ -503,7 +594,7 @@
   function modal(title, html, cb){ $('#mdT').textContent = title; $('#mdBody').innerHTML = html; mdCb = cb; $('#md').hidden = false; var f = $('#mdBody input, #mdBody textarea'); if (f) setTimeout(function(){ f.focus(); }, 30); }
   $('#mdNo').addEventListener('click', function(){ $('#md').hidden = true; });
   $('#mdOk').addEventListener('click', function(){ $('#md').hidden = true; if (mdCb) mdCb(); });
-  $('#md').addEventListener('keydown', function(e){ if (e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); $('#mdOk').click(); } if (e.key === 'Escape') $('#md').hidden = true; });
+  $('#md').addEventListener('keydown', function(e){ if (e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); $('#mdOk').click(); } if (e.key === 'Escape') $('#mdNo').click(); });
   function askLink(){
     var sel = savedRange ? savedRange.toString() : '';
     modal('링크', '<label class="ad-f"><span>주소</span><input id="mdUrl" placeholder="https://"></label>' + (sel ? '' : '<label class="ad-f"><span>보일 글자</span><input id="mdTxt"></label>') + '<label class="ad-chk"><input type="checkbox" id="mdNew" checked><span>새 탭에서 열기</span></label>', function(){
@@ -610,7 +701,7 @@
   ED.addEventListener('paste', function(e){
     var cd = e.clipboardData; if (!cd) return;
     var files = Array.prototype.slice.call(cd.files || []);
-    if (files.length){ e.preventDefault(); saveSel(); addFiles(files); return; }
+    if (files.length){ e.preventDefault(); saveSel(); (window.SYImg ? SYImg.unique(files) : Promise.resolve(files)).then(function(fs){ addFiles(fs); }); return; }   /* 같은 사진 두 장 → 한 장 */
     var html = cd.getData('text/html');
     if (html){ e.preventDefault(); insertHTML(cleanPaste(html)); return; }
   });
@@ -640,10 +731,17 @@
   $('#fImg').addEventListener('change', function(){ addFiles(Array.prototype.slice.call(this.files)); this.value = ''; });
   $('#fAny').addEventListener('change', function(){ addFiles(Array.prototype.slice.call(this.files), true); this.value = ''; });
 
+  function cleanOne(f){ return window.SYImg && /^image\//.test(f.type) ? SYImg.clean(f) : Promise.resolve(f); }
   function newPending(f){ var id = 'u' + (++upN); pend[id] = { file: f, name: f.name, url: URL.createObjectURL(f) }; return id; }
   function size(n){ return n >= 1048576 ? (n / 1048576).toFixed(2) + 'MB' : n >= 1024 ? Math.round(n / 1024) + 'KB' : n + 'B'; }
+  /* 사진은 넣기 전에 위치 · 기기 정보 등을 지워요 (img-clean.js) · '파일 첨부'로 넣은 건 원본 그대로 */
   function addFiles(files, asFile){
     if (mode === 'html'){ toast('기본모드에서 넣어 주세요.'); return; }
+    if (!asFile && window.SYImg && files.some(function(f){ return /^image\//.test(f.type) && !f._syClean; })){
+      Promise.all(files.map(function(f){ return /^image\//.test(f.type) ? SYImg.clean(f).then(function(c){ c._syClean = 1; return c; }) : f; }))
+        .then(function(fs){ addFiles(fs, asFile); });
+      return;
+    }
     var h = '';
     files.forEach(function(f){
       var id = newPending(f);
@@ -694,7 +792,7 @@
   $('#muPick').addEventListener('click', function(){ $('#fSong').click(); });
   $('#muCover').addEventListener('click', function(){ $('#fCover').click(); });
   $('#fSong').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (!f) return; mu.song = 'up:' + newPending(f); if (!$('#muTitle').value) $('#muTitle').value = f.name.replace(/\.[^.]+$/, ''); musicPaint(); touch(); });
-  $('#fCover').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (!f) return; mu.cover = 'up:' + newPending(f); musicPaint(); touch(); });
+  $('#fCover').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (!f) return; cleanOne(f).then(function(f){ mu.cover = 'up:' + newPending(f); musicPaint(); touch(); }); });
   $('#muOff').addEventListener('click', function(){ if ((mu.song || $('#muLyrics').value) && !confirm('이 글에서 노래를 뺄까요? (음원 · 가사 칸이 비워져요)')) return; musicFrom({}); touch(); });
   ['#muTitle', '#muArtist', '#muAlbum', '#muLyrics'].forEach(function(s){ $(s).addEventListener('input', touch); });
   /* LRC 만들기 : 지금 재생 위치를 커서가 있는 줄 앞에 찍고 다음 줄로 */
@@ -719,7 +817,8 @@
     if (!dwInit){ var d = dateStr(m.date) || nowDate(); $('#dwDate').value = d.replace(' ', 'T');
     $('#dwUrl').value = m.url || ''; $('#dwBase').textContent = location.host + '/'; urlHint();
     $('#dwNotice').checked = !!m.notice; $('#dwSum').value = m.summary || ''; $('#dwSub').value = m.sub || '';
-    $('#dwStatus').value = m.status ? String(m.status).toUpperCase() : ''; $('#dwPrice').value = m.price != null ? m.price : ''; }
+    $('#dwStatus').value = m.status ? String(m.status).toUpperCase() : ''; $('#dwPrice').value = m.price != null ? m.price : '';
+    $('#dwLock').checked = !!(m.lock || cur.lockState); $('#dwPw').value = ''; $('#dwBlur').checked = !!m.blur; lockHint(); }
     if (thumbSel === null || thumbSel === undefined) thumbSel = m.thumbnail || '';
     dwInit = true; paintThumbs(); schedHint(); $('#dw').hidden = false;
   }
@@ -730,6 +829,15 @@
     $('#dwGo').textContent = fut ? '예약하기' : '발행하기';
   }
   $('#dwDate').addEventListener('input', function(){ schedHint(); touch(); });
+  /* 비밀글 · 썸네일 가리기 */
+  function lockHint(){
+    var on = $('#dwLock').checked;
+    $('#dwPwBox').hidden = !on;
+    $('#dwPw').placeholder = cur && cur.lockState ? '비워 두면 지금 비밀번호 유지' : '열람 비밀번호';
+    $('#dwBlurBox').hidden = on;
+  }
+  $('#dwLock').addEventListener('change', function(){ lockHint(); touch(); if (this.checked && !(cur && cur.lockState)) $('#dwPw').focus(); });
+  $('#dwBlur').addEventListener('change', touch);
   $('#dwNow').addEventListener('click', function(){ $('#dwDate').value = nowDate().replace(' ', 'T'); schedHint(); touch(); });
   function urlHint(){
     var el = $('#dwUrl'), u = normUrl(el.value), msg = $('#dwUrlMsg'), err = urlCheck(u, cur && cur.slug);
@@ -756,7 +864,7 @@
     if (v === '+'){ $('#fThumb').click(); return; }
     thumbSel = v; paintThumbs(); touch();
   });
-  $('#fThumb').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (!f) return; thumbSel = 'up:' + newPending(f); paintThumbs(); touch(); });
+  $('#fThumb').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (!f) return; cleanOne(f).then(function(f){ thumbSel = 'up:' + newPending(f); paintThumbs(); touch(); }); });
   $('#edPub').addEventListener('click', function(){ IB.hidden = true; $$('img.sel', ED).forEach(function(x){ x.classList.remove('sel'); }); selImg = null; openDrawer(); });
   $('#dwX').addEventListener('click', function(){ $('#dw').hidden = true; });
   $('#dw').addEventListener('click', function(e){ if (e.target === this) this.hidden = true; });
@@ -774,6 +882,7 @@
       m.notice = $('#dwNotice').checked; m.summary = $('#dwSum').value.trim(); m.sub = $('#dwSub').value.trim();
       m.status = $('#dwStatus').value; m.price = $('#dwPrice').value.replace(/[^0-9]/g, '');
       m.url = normUrl($('#dwUrl').value);
+      m.lock = $('#dwLock').checked; m.blur = !m.lock && $('#dwBlur').checked;
     }
     if (thumbSel !== null && thumbSel !== undefined) m.thumbnail = thumbSel;
     m.song = mu.song; m.songCover = mu.cover; m.songTitle = $('#muTitle').value.trim(); m.artist = $('#muArtist').value.trim(); m.album = $('#muAlbum').value.trim(); m.lyrics = $('#muLyrics').value.replace(/\s+$/, '');
@@ -782,7 +891,7 @@
     m.format = 'html';
     return m;
   }
-  var ORDER = ['title', 'url', 'date', 'category', 'notice', 'thumbnail', 'summary', 'sub', 'status', 'price', 'center', 'song', 'songTitle', 'songCover', 'artist', 'album', 'songNoDl', 'lyrics', 'aliases', 'draft', 'format'];
+  var ORDER = ['title', 'url', 'date', 'category', 'notice', 'lock', 'blur', 'thumbnail', 'summary', 'sub', 'status', 'price', 'center', 'song', 'songTitle', 'songCover', 'artist', 'album', 'songNoDl', 'lyrics', 'aliases', 'draft', 'format'];
   function yamlOf(m){
     var keys = ORDER.concat(Object.keys(m).filter(function(k){ return ORDER.indexOf(k) < 0 && k !== 'body'; }));
     return keys.map(function(k){
@@ -819,43 +928,84 @@
     var al = (meta.aliases || []).map(normUrl).filter(Boolean);
     if (prevUrl && prevUrl !== meta.url && al.indexOf(prevUrl) < 0) al.push(prevUrl);   /* 예전 주소도 계속 열리게 */
     meta.aliases = al.filter(function(a){ return a !== meta.url; });
+    /* 비밀글 · 잠긴 임시저장 */
+    var lockOn = !!meta.lock, newPw = dwInit ? $('#dwPw').value : '', willSeal = !!asDraft || isSched(meta);
+    if (lockOn && !newPw && !cur.lockState){ toast('비밀글 비밀번호를 정해 주세요.', true); if ($('#dw').hidden) openDrawer(); $('#dwPw').focus(); return; }
+    delete meta.sealed;
     busy = true; $$('#edDraft, #edPub, #dwGo').forEach(function(b){ b.disabled = true; }); $('#edState').textContent = '저장 중…'; $('#edState').className = 'ad-state busy';
-    var wrap = D.createElement('div'); wrap.innerHTML = ED.innerHTML;
-    $$('img.sel', wrap).forEach(function(x){ x.classList.remove('sel'); if (!x.className) x.removeAttribute('class'); });
-    $$('[contenteditable]', wrap).forEach(function(x){ x.removeAttribute('contenteditable'); });
-    $$('[draggable]', wrap).forEach(function(x){ x.removeAttribute('draggable'); });
-    $$('[data-size]', wrap).forEach(function(x){ x.removeAttribute('data-size'); });
-    $$('[class=""],[style=""]', wrap).forEach(function(x){ if (x.getAttribute('class') === '') x.removeAttribute('class'); if (x.getAttribute('style') === '') x.removeAttribute('style'); });
-    $$('#ad-caret', wrap).forEach(function(x){ x.remove(); });
-    /* 사용 중인 첨부 모으기 */
-    var used = {};
-    $$('[data-up]', wrap).forEach(function(x){ used[x.getAttribute('data-up')] = 1; });
-    ['song', 'songCover', 'thumbnail'].forEach(function(k){ if (meta[k] && String(meta[k]).indexOf('up:') === 0) used[meta[k].slice(3)] = 1; });
-    var ids = Object.keys(used).filter(function(id){ return pend[id]; });
-    var prep = taken ? Promise.resolve() : list('assets/uploads').then(function(fs){ taken = {}; (fs || []).forEach(function(f){ taken[f.name.toLowerCase()] = 1; }); });
-    var files = [];
-    prep.then(function(){
-      return ids.reduce(function(p, id){
-        return p.then(function(){
-          var u = pend[id]; if (!u.path) u.path = 'assets/uploads/' + safeName(u.name);
-          return fileB64(u.file).then(function(b){ files.push({ path: u.path, b64: b }); });
-        });
-      }, Promise.resolve());
+    var okey = null, st = null, sealedOk = false, files = [], ids = [], path;
+    (lockOn ? Promise.resolve() : unlockMedia()).then(function(){
+      if (!willSeal && !lockOn) return;
+      var need = willSeal || !cur.lockState;
+      return (OWNER || !need ? Promise.resolve(OWNER) : askOwner(willSeal
+        ? '임시저장 · 예약 글은 관리 열쇠로 잠가서 저장합니다 (공개 저장소에서 내용이 보이지 않게). 취소하면 잠그지 않고 저장합니다.'
+        : '비밀글을 내가 다시 열 때 쓰는 관리 열쇠입니다. 취소하면 글 비밀번호로만 열립니다.')).then(function(k){ okey = k; });
     }).then(function(){
-      function pth(id){ return pend[id] ? pend[id].path : ''; }
-      $$('[data-up]', wrap).forEach(function(x){ var id = x.getAttribute('data-up'); x.setAttribute(x.tagName === 'IMG' ? 'src' : 'href', pth(id)); x.removeAttribute('data-up'); });
-      ['song', 'songCover', 'thumbnail'].forEach(function(k){ if (meta[k] && String(meta[k]).indexOf('up:') === 0) meta[k] = pth(meta[k].slice(3)); });
-      var html = wrap.innerHTML.replace(/(<p>(<br>)?<\/p>\s*)+$/, '').replace(/<p>(<br>)?<\/p>/g, '<p>&nbsp;</p>');
-      var path = cur.path || ('posts/' + nowStamp() + '.md');
+      if (lockOn) return SYLock.prep({ pw: newPw, owner: okey, keep: cur.lockState }).then(function(x){ st = x; });
+    }).then(function(){
+      var wrap = D.createElement('div'); wrap.innerHTML = ED.innerHTML;
+      $$('img.sel', wrap).forEach(function(x){ x.classList.remove('sel'); if (!x.className) x.removeAttribute('class'); });
+      $$('[contenteditable]', wrap).forEach(function(x){ x.removeAttribute('contenteditable'); });
+      $$('[draggable]', wrap).forEach(function(x){ x.removeAttribute('draggable'); });
+      $$('[data-size]', wrap).forEach(function(x){ x.removeAttribute('data-size'); });
+      $$('[class=""],[style=""]', wrap).forEach(function(x){ if (x.getAttribute('class') === '') x.removeAttribute('class'); if (x.getAttribute('style') === '') x.removeAttribute('style'); });
+      $$('#ad-caret', wrap).forEach(function(x){ x.remove(); });
+      /* 잠긴 사진 · 첨부 : 편집기에서만 쓰던 임시 주소는 빼고 암호문 경로만 */
+      $$('img[data-sylock-src]', wrap).forEach(function(x){ x.removeAttribute('src'); });
+      $$('a[data-sylock-href]', wrap).forEach(function(x){ x.setAttribute('href', '#'); });
+      /* 사용 중인 첨부 모으기 */
+      var used = {};
+      $$('[data-up]', wrap).forEach(function(x){ used[x.getAttribute('data-up')] = 1; });
+      var metaUp = {};
+      ['song', 'songCover', 'thumbnail'].forEach(function(k){ if (meta[k] && String(meta[k]).indexOf('up:') === 0){ used[meta[k].slice(3)] = 1; metaUp[meta[k].slice(3)] = 1; } });
+      ids = Object.keys(used).filter(function(id){ return pend[id]; });
+      var prep = taken ? Promise.resolve() : list('assets/uploads').then(function(fs){ taken = {}; (fs || []).forEach(function(f){ taken[f.name.toLowerCase()] = 1; }); });
+      return prep.then(function(){
+        return ids.reduce(function(p, id){
+          return p.then(function(){
+            var u = pend[id];
+            /* 비밀글 본문 속 파일 → 글 열쇠로 암호화한 .bin (이름도 무작위) */
+            if (lockOn && !metaUp[id]){
+              if (!u.lockPath) u.lockPath = 'assets/uploads/locked/' + SYV.randId() + '.bin';
+              return u.file.arrayBuffer().then(function(b){ return SYLock.encFile(st.raw, new Uint8Array(b)); }).then(function(c){ files.push({ path: u.lockPath, b64: u8b64(c) }); });
+            }
+            if (!u.path) u.path = 'assets/uploads/' + safeName(u.name);
+            return fileB64(u.file).then(function(b){ files.push({ path: u.path, b64: b }); });
+          });
+        }, Promise.resolve());
+      }).then(function(){
+        function pth(id){ return pend[id] ? pend[id].path : ''; }
+        $$('[data-up]', wrap).forEach(function(x){
+          var id = x.getAttribute('data-up'), u = pend[id], img = x.tagName === 'IMG';
+          if (lockOn && u && u.lockPath){ x.removeAttribute(img ? 'src' : 'href'); if (!img) x.setAttribute('href', '#'); x.setAttribute(img ? 'data-sylock-src' : 'data-sylock-href', u.lockPath); if (img && u.file.type) x.setAttribute('data-type', u.file.type); }
+          else x.setAttribute(img ? 'src' : 'href', pth(id));
+          x.removeAttribute('data-up');
+        });
+        ['song', 'songCover', 'thumbnail'].forEach(function(k){ if (meta[k] && String(meta[k]).indexOf('up:') === 0) meta[k] = pth(meta[k].slice(3)); });
+        var html = wrap.innerHTML.replace(/(<p>(<br>)?<\/p>\s*)+$/, '').replace(/<p>(<br>)?<\/p>/g, '<p>&nbsp;</p>');
+        return lockOn ? SYLock.sealHtml(st, html) : html;
+      });
+    }).then(function(html){
+      path = cur.path || ('posts/' + nowStamp() + '.md');
       var md = '---\n' + yamlOf(meta) + '\n---\n' + html + '\n';
+      if (!(willSeal && okey)) return md;
+      /* 임시저장 · 예약 : 글 파일 전체를 관리 열쇠로 잠그기 (날짜 · 임시저장 여부만 밖에 남김 · 예약 시각 확인용) */
+      return SYLock.seal(md, okey).then(function(sv){ sealedOk = true; return '---\n' + yamlOf({ date: meta.date, draft: meta.draft, sealed: sv, format: 'html' }) + '\n---\n'; });
+    }).then(function(md){
       files.unshift({ path: path, b64: textB64(md) });
-      return commit(files, (asDraft ? '임시저장: ' : '글 저장: ') + title + ' (Syringe 글쓰기)').then(function(){ return path; });
-    }).then(function(path){
+      return commit(files, (asDraft ? '임시저장: ' : '글 저장: ') + (sealedOk ? '(잠긴 글)' : lockOn ? '(비밀글)' : title) + ' (Syringe 글쓰기)');
+    }).then(function(){
       /* 올린 파일은 편집기에서도 진짜 주소로 바꿔 두기 (다음 저장 때 또 올리지 않게) */
-      ids.forEach(function(id){ $$('[data-up="' + id + '"]', ED).forEach(function(x){ x.setAttribute(x.tagName === 'IMG' ? 'src' : 'href', pend[id].path); x.removeAttribute('data-up'); }); });
+      ids.forEach(function(id){ $$('[data-up="' + id + '"]', ED).forEach(function(x){
+        var u = pend[id], img = x.tagName === 'IMG';
+        if (lockOn && u.lockPath) x.setAttribute(img ? 'data-sylock-src' : 'data-sylock-href', u.lockPath);
+        else x.setAttribute(img ? 'src' : 'href', u.path);
+        x.removeAttribute('data-up');
+      }); });
       ['song', 'cover'].forEach(function(k){ if (mu[k].indexOf('up:') === 0 && pend[mu[k].slice(3)]) mu[k] = pend[mu[k].slice(3)].path; });
       if (thumbSel && thumbSel.indexOf('up:') === 0 && pend[thumbSel.slice(3)]) thumbSel = pend[thumbSel.slice(3)].path;
       musicPaint();
+      cur.lockState = lockOn ? st : null; if (dwInit){ $('#dwPw').value = ''; lockHint(); }
       var wasNew = !cur.path; cur.path = path; cur.slug = path.replace(/^posts\/|\.md$/g, ''); cur.meta = meta;
       if (meta.url) URLS[cur.slug] = { url: meta.url, aliases: meta.aliases || [] };
       if (!$('#dw').hidden || dwInit) urlHint();
@@ -863,11 +1013,31 @@
       if (wasNew){ history.replaceState(null, '', '#edit/' + encodeURIComponent(cur.slug)); lastHash = location.hash; }
       setDirty(false); $('#dw').hidden = true;
       schedPaint();
-      toast(asDraft ? '임시저장했어요. (홈엔 안 보여요)' : isSched(meta) ? '예약했습니다. ' + whenText(dateStr(meta.date)) + ' 이후 ' + location.host + '/' + meta.url + ' 로 자동 공개됩니다.' : '저장했어요! 1~2분 뒤 ' + location.host + '/' + meta.url + ' 에 반영돼요.');
+      var lockNote = sealedOk ? ' · 관리 열쇠로 잠금' : (willSeal ? ' · 잠그지 않은 상태로 저장' : '');
+      toast(asDraft ? '임시저장했어요. (홈엔 안 보여요)' + lockNote : isSched(meta) ? '예약했습니다. ' + whenText(dateStr(meta.date)) + ' 이후 ' + location.host + '/' + meta.url + ' 로 자동 공개됩니다.' + lockNote : '저장했어요! 1~2분 뒤 ' + location.host + '/' + meta.url + ' 에 반영돼요.');
     }).catch(function(e){
       $('#edState').textContent = '저장 실패'; $('#edState').className = 'ad-state dirty';
-      toast('저장 실패: ' + (e.message || e) + (e.status === 401 ? ' · 토큰을 다시 연결해 주세요.' : e.status === 413 || e.status === 422 ? ' · 파일이 너무 클 수 있어요.' : ''), true);
+      toast('저장 실패: ' + ((e && e.message) || e) + (e && e.status === 401 ? ' · 토큰을 다시 연결해 주세요.' : e && (e.status === 413 || e.status === 422) ? ' · 파일이 너무 클 수 있어요.' : ''), true);
     }).then(function(){ busy = false; $$('#edDraft, #edPub, #dwGo').forEach(function(b){ b.disabled = false; }); });
+  }
+  /* 비밀글을 일반 글로 바꿀 때 : 잠긴 사진 · 첨부를 풀어서 일반 파일로 다시 올리기 */
+  function unlockMedia(){
+    var xs = $$('[data-sylock-src],[data-sylock-href]', ED);
+    if (!xs.length || !cur.lockState) return Promise.resolve();
+    var rawK = cur.lockState.raw;
+    return xs.reduce(function(p, x){
+      return p.then(function(){
+        var img = x.tagName === 'IMG', lp = x.getAttribute(img ? 'data-sylock-src' : 'data-sylock-href');
+        return rawBin(lp).then(function(b){ return SYLock.decFile(rawK, new Uint8Array(b)); }).then(function(plain){
+          var type = x.getAttribute('data-type') || (img ? 'image/png' : 'application/octet-stream');
+          var ext = (type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace('octet-stream', 'bin');
+          var name = img ? 'image-' + Date.now().toString(36) + '.' + ext : (x.textContent || 'file').trim();
+          var id = newPending(new File([plain], name, { type: type }));
+          x.removeAttribute(img ? 'data-sylock-src' : 'data-sylock-href'); x.removeAttribute('data-type');
+          x.setAttribute(img ? 'src' : 'href', pend[id].url); x.setAttribute('data-up', id);
+        });
+      });
+    }, Promise.resolve());
   }
 
   /* 사이드바 메뉴 */
