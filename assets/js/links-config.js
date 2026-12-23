@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 13,
+  "v": 14,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
