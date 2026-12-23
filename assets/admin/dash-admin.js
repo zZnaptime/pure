@@ -47,7 +47,8 @@
           '<p class="db-git"><i class="ad-live"></i>저장소 연결됨' + (act ? '<a href="' + esc(act) + '" target="_blank" rel="noopener" title="배포 진행 상황">배포 기록 ↗</a>' : '') + '</p></section>' +
         '</div>' +
       '</div>' +
-      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>';
+      '<section class="pm-box db-visit" id="dbVisit"><h2>' + tg('dbVisit') + '방문자 <small>한국 시간 기준</small></h2><p class="db-load">불러오는 중…</p></section>' +
+      '<section class="pm-box db-route" id="dbRoute" hidden></section>';
     vitalsVisit('–', '–', '–', '불러오는 중'); vital('vtSched', '–', '불러오는 중');
   }
   /* 칸 이름 앞 하늘 태그 */
@@ -77,6 +78,7 @@
       if (seq !== S.seq) return;
       S.visit = { api: cleanApi(c.api) };
       if (!S.visit.api){ visitSetup(); return; }
+      loadRoute(seq);
       return fetch(S.visit.api + '/stats', { cache: 'no-store', credentials: 'omit' }).then(function(r){ if (!r.ok) throw { message: 'Worker 응답 ' + r.status }; return r.json(); }).then(function(j){
         if (seq !== S.seq) return;
         var days = j.days || [], mx = Math.max.apply(null, [1].concat(days.map(function(d){ return +d.n || 0; })));
@@ -200,6 +202,57 @@
     }).catch(function(){ if (seq === S.seq) setRow('dbLinks', IC_LINK, '배너', '불러오지 못함', '#links', '관리'); });
   }
 
+  /* ════════ 방문 경로 (V3 · 한 줄 비율) ════════
+     Worker /routes (관리 화면 토큰 필요) · 들어온 사이트 이름만 · 많이 본 기록은 posts.json 제목으로 */
+  var RT = { days: 7 }, RT_COL = ['#1B78B8', '#2FA4DE', '#6FC1EA', '#A8DAF3', '#CDE9F7', '#E1E4E8'];
+  var RT_SEARCH = /(^|\.)(google\.[a-z.]+|naver\.com|daum\.net|bing\.com|duckduckgo\.com|yahoo\.[a-z.]+|zum\.com|ecosia\.org)$/;
+  function rtLabel(src){
+    src = String(src || '');
+    if (!src) return '직접 방문';
+    if (/^(t\.co|(mobile\.)?(x|twitter)\.com)$/.test(src)) return 'X (트위터)';
+    if (RT_SEARCH.test(src)) return '검색';
+    if (/(^|\.)luvlog\.me$/.test(src)) return '러브로그';
+    if (/(^|\.)tistory\.com$/.test(src)) return '티스토리';
+    return src;
+  }
+  function rtHead(){
+    return '<h2><span class="tg">ROUTE</span>방문 경로<span class="db-seg">' + [[1, '오늘'], [7, '7일'], [30, '30일']].map(function(d){
+      return '<button type="button" data-a="rtdays" data-d="' + d[0] + '"' + (RT.days === d[0] ? ' class="on"' : '') + '>' + d[1] + '</button>'; }).join('') + '</span></h2>';
+  }
+  function rtPut(body){ var el = $('#dbRoute', root); if (el){ el.hidden = false; el.innerHTML = rtHead() + body; } }
+  function loadRoute(seq){
+    var api = S.visit && S.visit.api, tok = (A().cfg() || {}).token;
+    if (!api) return;
+    rtPut('<p class="db-load">불러오는 중…</p>');
+    Promise.all([
+      fetch(api + '/routes?days=' + RT.days, { cache: 'no-store', credentials: 'omit', headers: tok ? { 'X-Admin-Token': tok } : {} })
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw { status: r.status, message: j.message || j.error || ('응답 ' + r.status) }; return j; }); }),
+      A().raw('posts/posts.json').then(JSON.parse).catch(function(){ return []; })
+    ]).then(function(res){
+      if (seq !== S.seq) return;
+      var j = res[0], posts = res[1] || [], per = RT.days === 1 ? '오늘' : RT.days + '일';
+      var sums = {}, order = [];
+      (j.refs || []).forEach(function(r){ var l = rtLabel(r.src); if (!(l in sums)){ sums[l] = 0; order.push(l); } sums[l] += +r.n || 0; });
+      var list = order.map(function(l){ return { l: l, n: sums[l] }; }).sort(function(a, b){ return b.n - a.n; });
+      if (list.length > 6){ var rest = list.slice(5).reduce(function(a, x){ return a + x.n; }, 0); list = list.slice(0, 5).concat([{ l: '기타', n: rest }]); }
+      var total = list.reduce(function(a, x){ return a + x.n; }, 0);
+      function title(slug){ for (var i = 0; i < posts.length; i++){ var p = posts[i]; if (p.slug === slug || p.file === slug || (p.aliases || []).indexOf(slug) >= 0) return p.title || slug; } return null; }
+      var reads = (j.reads || []).map(function(r){ return { t: title(r.slug), n: +r.n || 0 }; }).filter(function(r){ return r.t; }).slice(0, 5);
+      var mx = Math.max.apply(null, [1].concat(reads.map(function(r){ return r.n; })));
+      if (!total && !reads.length){ rtPut('<p class="db-empty">아직 기록이 없습니다.</p>'); return; }
+      rtPut(
+        '<div class="db-rt-sum"><b>' + num(total) + '</b><span>' + per + ' 방문' + (list.length ? ' · 가장 많이 들어온 곳 <b>' + esc(list[0].l) + '</b>' : '') + '</span></div>' +
+        (total ? '<div class="db-rt-stack">' + list.map(function(x, i){ return '<i style="flex:' + x.n + ';background:' + RT_COL[i] + '" title="' + esc(x.l + ' · ' + num(x.n)) + '"></i>'; }).join('') + '</div>' +
+          '<div class="db-rt-leg">' + list.map(function(x, i){ return '<span><i style="background:' + RT_COL[i] + '"></i>' + esc(x.l) + '<em>' + num(x.n) + '</em></span>'; }).join('') + '</div>' : '') +
+        (reads.length ? '<div class="db-rt-sub">많이 본 기록</div>' + reads.map(function(r, i){
+          return '<div class="db-rt-r"><span class="no">' + (i + 1) + '</span><b>' + esc(r.t) + '</b><span class="trk"><i style="width:' + Math.round(r.n / mx * 100) + '%"></i></span><span class="n">' + num(r.n) + '</span></div>'; }).join('') : '') +
+        '<p class="db-note">앱 안 브라우저·메신저로 들어온 방문은 직접 방문으로 셉니다.</p>');
+    }).catch(function(e){
+      if (seq !== S.seq) return;
+      rtPut('<p class="db-empty">' + (e && e.status === 404 ? 'Worker 에 새 코드를 붙여넣으면 보입니다.' : e && e.status === 403 ? '관리 화면 연결(토큰)을 확인하지 못했습니다.' : '불러오지 못했습니다 (' + esc(e && e.message || e) + ')') + '</p>');
+    });
+  }
+
   /* ════════ 시작 ════════ */
   function refresh(){
     var seq = ++S.seq; frame();
@@ -211,6 +264,7 @@
       var b = e.target.closest('button[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
       if (a === 'reload') refresh();
+      else if (a === 'rtdays'){ RT.days = +b.getAttribute('data-d') || 7; loadRoute(S.seq); }
       else if (a === 'vsave') saveApi();
       else if (a === 'vtest') testApi();
       else if (a === 'lkadd'){ try { sessionStorage.setItem('sy-lk-add', '1'); } catch (x){} location.hash = '#links'; }

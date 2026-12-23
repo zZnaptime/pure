@@ -657,6 +657,7 @@ window.SY_MAIN = function (SET, POSTS) {
     }
     openWin(id);
     var wb = $('.wbody', w); if (wb && !w._seen){ wb.scrollTop = 0; w._seen = 1; }
+    if (window.SY_TRACK) window.SY_TRACK(p.slug);   /* 많이 본 기록 (visit.js) */
   }
   window.syOpenPost = openPost; window.syOpenList = openList;
   D.addEventListener('click', function(e){
