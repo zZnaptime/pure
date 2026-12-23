@@ -3,7 +3,7 @@
    title : 배너 이름 = 이미지 alt · desc : 설명 (줄바꿈 \n) · href : 이동 주소 · img : 이미지 주소 또는 assets/banners/ 파일
    hidden : true 면 사이트에서 숨김 */
 window.SY_LINKS = {
-  "v": 12,
+  "v": 13,
   "mine": {
     "title": "Syringe",
     "desc": "클릭하면 배너교환 페이지로 이동",
@@ -145,6 +145,12 @@ window.SY_LINKS = {
       "desc": "ON PIT WALL",
       "href": "https://제로.love/",
       "img": "https://club.purewith.me/banner/0813.png"
+    },
+    {
+      "title": "Keep me Near",
+      "desc": "Fuckin' come on and break the door down",
+      "href": "https://kitneil.tistory.com",
+      "img": "https://tistory1.daumcdn.net/tistory/9142217/skin/images/kn_banner.jpg"
     }
   ]
 };
